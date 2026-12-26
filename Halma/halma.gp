@@ -1,6 +1,6 @@
 ##############################################################################
 #
-#  PROJEKT:   Halma 1.0 fuer FreeGEOS
+#  PROJEKT:   Halma 1.1 fuer FreeGEOS
 #  DATEI:     halma.gp  -  Geode-Parameter fuer den GLUE-Linker
 #
 ##############################################################################
@@ -37,6 +37,7 @@ resource PaintCode    code read-only shared
 resource DrawCode     code read-only shared
 resource SideCode     code read-only shared
 resource LogicCode    code read-only shared
+resource DatCode      code read-only shared
 
 export HMContentClass
 export HMFieldClass

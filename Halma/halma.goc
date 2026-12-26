@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Halma 1.0 fuer FreeGEOS
+ *  PROJEKT:   Halma 1.1 fuer FreeGEOS
  *  DATEI:     halma.goc  -  Hauptdatei: Klassen, Oberflaeche, Nachrichten
  *
  *  Das alte Brettspiel um den kuerzesten Weg ins gegenueberliegende Haus,
@@ -43,6 +43,8 @@
 #include <string.h>
 #include <input.h>
 #include <initfile.h>
+#include <thread.h>
+#include <file.h>
 #include <sound.h>
 #include "hmasm.h"
 
@@ -52,6 +54,7 @@
 
 #define HELP_FILE   "Halma Hilfe"           /* USERDATA\HELP */
 #define INI_CAT     "Halma"                 /* Abschnitt in GEOS.INI */
+#define DAT_FILE    "HALMA.DAT"             /* Spielstand usw. in USERDATA */
 
 #define MIN_W       560         /* kleinstes Spielfeld */
 #define MIN_H       330
@@ -124,6 +127,8 @@
 #define SND_BACK    13
 #define SND_WIN     14
 #define NUM_SND     15
+
+@include "datei.goh"            /* ReadBlock, WriteBlock: Daten in DAT_FILE */
 
 /***********************************************************************
  *              Klassen
@@ -280,7 +285,7 @@
     HINT_MINIMUM_SIZE = { SST_PIXELS | 200, 0, 0 };     /* ganzer Titel */
 }
 @object GenGlyphClass HMAboutLine1 = { GI_visMoniker = "Halma"; }
-@object GenGlyphClass HMAboutLine2 = { GI_visMoniker = "Version 1.0"; }
+@object GenGlyphClass HMAboutLine2 = { GI_visMoniker = "Version 1.1"; }
 @object GenGlyphClass HMAboutLogoGlyph = { GI_visMoniker = list { @HMAboutLogo }; }
 @object GenGlyphClass HMAboutLine4 = { GI_visMoniker = "2026 \251 by M\232llerjaner"; }
 @object GenGlyphClass HMAboutLine5 = { GI_visMoniker = "Johannes M\232ller, Syhra"; }
@@ -650,7 +655,7 @@ Wave(word turn, sword amp)
 
 @include "hmregel.goh"
 
-/* ---------- Spielstand; steht so auch in der GEOS.INI ---------- */
+/* ---------- Spielstand; steht so auch in HALMA.DAT ---------- */
 
 typedef struct {
     byte    version;                        /* GAME_VERSION */
@@ -880,7 +885,7 @@ DefaultSetup(void)
     }
 }
 
-/* Passt der Eintrag aus der GEOS.INI? */
+/* Passt der Eintrag aus HALMA.DAT? */
 static Boolean
 SetupOk(void)
 {
@@ -950,7 +955,7 @@ SetupOk(void)
     StopTimer();
     SoundExit();
     PackGame();
-    InitFileWriteData(INI_CAT, "Partie", &sGame, sizeof(sGame));
+    WriteBlock("Partie", &sGame, sizeof(sGame));
     InitFileWriteInteger(INI_CAT, "Optionen", sOpts);
     InitFileWriteInteger(INI_CAT, "Farben", sRgb);
     InitFileWriteInteger(INI_CAT, "Vollbild",
@@ -1321,7 +1326,7 @@ DialogState(word board, word num)
     sSetup.num = (byte) @call HMNumList::MSG_GEN_ITEM_GROUP_GET_SELECTION();
     sSetup.level = (byte) @call HMLevelList::MSG_GEN_ITEM_GROUP_GET_SELECTION();
     if (!SetupOk()) sSetup.num = 2;
-    InitFileWriteData(INI_CAT, "Spieler", &sSetup, sizeof(sSetup));
+    WriteBlock("Spieler", &sSetup, sizeof(sSetup));
     NewGame();
     KEYS_BACK;
     WakeUp();
@@ -1357,7 +1362,7 @@ DialogState(word board, word num)
 @method HMFieldClass, MSG_HMF_CLEAR_REC
 {
     memset(sRec, 0, sizeof(sRec));
-    InitFileWriteData(INI_CAT, "Rekorde", sRec, sizeof(sRec));
+    WriteBlock("Rekorde", sRec, sizeof(sRec));
     InitFileCommit();
     if (sPanel == PN_REC) sPanelNew = TRUE;
     WakeUp();

@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Halma 1.0 fuer FreeGEOS
+ *  PROJEKT:   Halma 1.1 fuer FreeGEOS
  *  DATEI:     hmlogik.goh  -  Spielablauf und Bewegung
  *
  *  Ein Zug laeuft durch diese Abschnitte (sPhase):
@@ -184,17 +184,8 @@ Layout(void)
 }
 
 /***********************************************************************
- *              GEOS.INI
+ *              HALMA.DAT
  ***********************************************************************/
-
-/* Datenblock lesen. RUECKGABE: TRUE = da und genau so gross */
-static Boolean
-ReadBlock(const char *key, void *buf, word size)
-{
-    word got = 0;
-    /* InitFileReadDataBuffer gibt FALSE zurueck, wenn der Eintrag da ist */
-    return !InitFileReadDataBuffer(INI_CAT, key, buf, size, &got) && got == size;
-}
 
 /* Zu welchem Rekord gehoert dieses Spiel? Reihenfolge wie recName */
 static word
@@ -215,7 +206,7 @@ CheckRecord(word p)
     strcpy(r->name, sGame.name[p]);
     r->turns = sGame.turn;
     sNewRec = TRUE;
-    InitFileWriteData(INI_CAT, "Rekorde", sRec, sizeof(sRec));
+    WriteBlock("Rekorde", sRec, sizeof(sRec));
 }
 
 /***********************************************************************
@@ -712,7 +703,7 @@ NewGame(void)
 /***********************************************************************
  *              ResumeGame
  ***********************************************************************
- * ZWECK:       Angefangenes Spiel aus der GEOS.INI fortsetzen.
+ * ZWECK:       Angefangenes Spiel aus HALMA.DAT fortsetzen.
  * RUECKGABE:   FALSE = es gibt keins, oder der Eintrag passt nicht
  ***********************************************************************/
 static Boolean
@@ -741,7 +732,7 @@ ResumeGame(void)
     return TRUE;
 }
 
-/* Spielstand fuer die GEOS.INI zusammenstellen */
+/* Spielstand fuer HALMA.DAT zusammenstellen */
 static void
 PackGame(void)
 {

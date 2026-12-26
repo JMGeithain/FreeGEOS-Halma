@@ -1,4 +1,4 @@
-HALMA 1.0 FöR FREEGEOS
+HALMA 1.1 FöR FREEGEOS
 ======================
 
 Das alte Brettspiel um den kÅrzesten Weg ins gegenÅberliegende Haus, auf
@@ -23,6 +23,7 @@ BEDIENUNG
   T                          Tîne ein/aus
   V                          volle Fenstergrî·e ein/aus
 
-GEOS.INI  [Halma]  Spielstand, Rekorde, Mitspieler, Optionen
+USERDATA\HALMA.DAT      Spielstand, Rekorde und Mitspieler
+GEOS.INI  [Halma]       Optionen
 
 2026 (c) by Mîllerjaner - Johannes Mîller, Syhra

@@ -31,7 +31,7 @@ sie zu Hause sind.
 | R, G, T, V | Rekorde, Gesichter, Töne, volle Fenstergröße |
 
 Ein angefangenes Spiel wird beim Beenden gesichert und beim nächsten Start
-fortgesetzt. Alles steht in `GEOS.INI` unter `[Halma]`.
+fortgesetzt. Spielstand, Rekorde und Mitspieler stehen in `USERDATA\HALMA.DAT`, die Optionen in `GEOS.INI` unter `[Halma]`.
 
 ## Regeln
 
@@ -55,6 +55,7 @@ fortgesetzt. Alles steht in `GEOS.INI` unter `[Halma]`.
 | `hmton.goh` | Klänge |
 | `hmdaten.goh` | Farben, Holz, Figur; erzeugt von `tools/make_daten.py` |
 | `hmicon.goh` | Programmsymbol; erzeugt von `tools/make_icon.py` |
+| `datei.goh` | Datenblöcke in `USERDATA\HALMA.DAT`; in mehreren Programmen gleich |
 
 Es gibt nur eine einzige Figur als Vorlage. Das Programm verkleinert sie auf die
 Größe des Bretts, staucht und streckt sie und färbt sie ein. Darum passt jede
@@ -82,5 +83,11 @@ FreeGEOS CI-latest (Dezember 2026) unter DOSBox: 1024 x 768 mit 64K und 256
 Farben, 1280 x 1024 mit 256 Farben, VGA mit 16 Farben. Auf dem Fehlerprüf-Kernel
 lief eine ganze Partie mit sechs Computern durch. `tools/pruefe_regel.c` lässt
 die Computergegner auf dem PC gegeneinander spielen.
+
+## Änderungen
+
+- 1.1: Spielstand, Rekorde und Mitspieler stehen nicht mehr in der `GEOS.INI`, sondern in `USERDATA\HALMA.DAT`. Die
+  `GEOS.INI` darf höchstens 25 000 Bytes groß werden, sonst startet FreeGEOS nicht.
+  Alte Einträge ziehen beim ersten Start von selbst um.
 
 2026 © Johannes Möller, Syhra – Apache-Lizenz 2.0
