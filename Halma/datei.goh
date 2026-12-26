@@ -25,6 +25,10 @@
 
 #pragma code_seg("DatCode")     /* steht auch in der .gp-Datei */
 
+/* Datei in USERDATA mit Bloecken: Kennung JMD1, dann je
+ * Block Name und Groesse vor den Daten. So koennen
+ * Partie, Spieler und Rekorde in einer Datei stehen
+ * und einzeln ersetzt werden. */
 #define DAT_MAGIC   "JMD1"      /* die ersten vier Bytes der Datei */
 #define DAT_NAME    12          /* laengster Name eines Blocks + 1 */
 #define DAT_MAX     30000U      /* groesser wird keine Datei */
@@ -73,6 +77,9 @@ DatOpen(Boolean write)
  *              len     bekommt ihre Laenge, 0 = leer oder unbrauchbar
  * RUECKGABE:   Speicherblock, 0 = kein Speicher
  ***********************************************************************/
+    /* Ganze Datei in den Speicher laden, mit Platz fuer
+     * einen neuen Block. Zu gross oder falsche Kennung
+     * gilt als leer, der Puffer bleibt trotzdem benutzbar. */
 static MemHandle
 DatLoad(FileHandle fh, word more, word *len)
 {
@@ -94,6 +101,8 @@ DatLoad(FileHandle fh, word more, word *len)
 
 /* Block name in der geladenen Datei suchen. RUECKGABE: Lage seines Kopfes;
  * len = gibt es nicht. Was hinten nicht mehr passt, wird abgeschnitten. */
+    /* Bloecke der Reihe nach durchsuchen; ein abgebrochener
+     * Block am Ende wird abgeschnitten, statt Muell zu lesen. */
 static word
 DatFind(const byte *p, word *len, const char *name)
 {
@@ -193,6 +202,9 @@ DatRead(const char *name, void *data, word size)
  *              in die Datei um, und die GEOS.INI wird wieder kleiner.
  * RUECKGABE:   TRUE = da und genau so gross
  ***********************************************************************/
+    /* Alte Fassung aus der GEOS.INI einmalig uebernehmen:
+     * in die Datei schreiben und den INI-Eintrag loeschen,
+     * damit danach nur noch die Datei gilt. */
 static Boolean
 ReadBlock(const char *name, void *data, word size)
 {

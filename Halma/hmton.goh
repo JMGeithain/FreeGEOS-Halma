@@ -10,6 +10,9 @@
 
 /* Eine Notenfolge besteht aus Befehlen: Instrument waehlen, Ton an,
  * DeltaTick(n) = n Takte warten, Ton aus. NOTE fasst einen Ton zusammen. */
+/* Klaenge als kurze Notenfolgen fuer die Sound-Bibliothek:
+ * Instrument waehlen, Ton an, warten, Ton aus. Die
+ * Sprungtoene steigen je Sprung eine Stufe (Pentatonik). */
 #define INSTR(i)    ChangeEnvelope(0, i, IT_STANDARD_TABLE)
 #define NOTE(f, n)  VoiceOn(0, f, DYNAMIC_F), DeltaTick(n), VoiceOff(0)
 #define SONG_END    General(GE_END_OF_SONG)
@@ -52,6 +55,9 @@ static const word sndWin[] = {              /* ein Haus ist voll */
 };
 
 /* Reihenfolge wie SND_... */
+/* Tabelle in SND_...-Reihenfolge; Handles daneben,
+ * sSndLast merkt den letzten Klang zum Stoppen, damit
+ * nie zwei Klaenge uebereinander laufen. */
 static const word * const sndTab[NUM_SND] = {
     sndHop0, sndHop1, sndHop2, sndHop3, sndHop4, sndHop5, sndHop6, sndHop7,
     sndDrop, sndPick, sndNo, sndHome, sndHint, sndBack, sndWin
@@ -86,6 +92,9 @@ SoundExit(void)
 }
 
 /* Klang spielen; der vorige wird abgebrochen (eine Stimme) */
+/* Klang im Prozess spielen, nicht im Spielfeld: Der
+ * Prozess bleibt auch bei geschlossenem Fenster da.
+ * SndSoft laesst einen Klang aus, wenn gerade einer kam. */
 static void
 PlaySound(word snd)
 {

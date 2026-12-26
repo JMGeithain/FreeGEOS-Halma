@@ -44,6 +44,9 @@
 #define LV_MID      1
 #define LV_HARD     2
 
+/* Das ganze Brett als Netz: nodeX/nodeY sind die Lage in
+ * halben Feldern, nb[] die Nachbarn je Richtung, house[]
+ * das Haus eines Feldes, who[] sein Besitzer (oder NOBODY). */
 static word    numNodes;
 static byte    nodeX[MAX_NODES], nodeY[MAX_NODES];
 static word    nb[MAX_NODES][NUM_DIRS];         /* Nachbar oder NO_NODE */
@@ -85,6 +88,9 @@ Rnd(word n)                                     /* 0 .. n - 1 */
 static word    gridNode[MAX_Y][MAX_X];          /* Feld an x, y */
 
 /* Reihen der Haeuser im Quadrat, von der Ecke aus: 19 oder 13 Felder */
+/* Hausform im Quadrat, Zeile fuer Zeile ab der Ecke:
+ * mit 19 Figuren ist die Ecke groesser als mit 13. Die
+ * Zahlen sind die Brettform selbst, keine Rechnung. */
 static const byte quad19[5] = { 5, 5, 4, 3, 2 };
 static const byte quad13[5] = { 4, 4, 3, 2, 0 };
 
@@ -96,6 +102,9 @@ HouseAt(word board, sword x, sword y)
     word        r, c;
     byte        h;
 
+    /* Stern: oben und unten je eine Spitze, links und
+     * rechts je zwei. Die Mitte (Reihe 8) gehoert keinem
+     * Haus; c misst den Abstand zur senkrechten Mitte. */
     if (board == BOARD_STAR) {
         if (y > 12) return 0;                   /* Spitze unten */
         if (y < 4) return 3;                    /* Spitze oben */
@@ -151,6 +160,9 @@ InitBoard(word board, word n)
             gridNode[y][x] = numNodes++;
         }
     }
+    /* Nachbarn einmal aus den Koordinaten ableiten, statt
+     * sie bei jedem Zug neu zu suchen. Auf dem Stern gibt
+     * es kein geradeaus hoch/runter, nur die Schraege. */
     for (i = 0; i < numNodes; i++) {
         who[i] = NOBODY;
         for (k = 0; k < NUM_DIRS; k++) {
@@ -167,6 +179,9 @@ InitBoard(word board, word n)
 
     /* Wege: bis zur aeussersten Spitze des Zielhauses, in halben Schritten.
      * Ein kleiner Zuschlag haelt die Figuren in der Mitte des Weges. */
+    /* Je Spieler Start- und Zielhaus festlegen und fuer
+     * jedes Feld die Weglaenge zur Zielspitze merken.
+     * dist[] ist die Grundlage der Computer-Bewertung. */
     for (p = 0; p < n; p++) {
         static const byte tipX[2][MAX_SEATS] = { { 12, 0, 0, 12, 24, 24 }, { 0, 0, 30, 30, 0, 0 } };
         static const byte tipY[2][MAX_SEATS] = { { 16, 12, 4, 0, 4, 12 }, { 15, 0, 0, 15, 0, 0 } };
@@ -180,6 +195,9 @@ InitBoard(word board, word n)
             dy = nodeY[i] - gy;
             if (dx < 0) dx = -dx;
             if (dy < 0) dy = -dy;
+            /* Wegmass ohne Wurzel: Schraege zaehlt einfach,
+             * geradeaus doppelt. Die genauen Gewichte sind
+             * Erfahrungswerte, im Code nicht hergeleitet. */
             if (board == BOARD_STAR) {
                 d = 2 * dy;
                 if (dx > dy) d += dx - dy;
@@ -226,6 +244,8 @@ FindMoves(word s)
     word    p = who[s], goal = goalOf[p], head = 0, tail = 0, n, a, b, k;
     Boolean inside = (house[s] == goal);        /* darf das Ziel nicht verlassen */
 
+    /* seenNow laeuft irgendwann ueber; dann einmal alle
+     * Marken loeschen und von vorn zaehlen. */
     if (++seenNow == 0) {                       /* nach 65535 Suchen von vorn */
         for (n = 0; n < MAX_NODES; n++) seen[n] = 0;
         seenNow = 1;
@@ -234,6 +254,10 @@ FindMoves(word s)
     seen[s] = seenNow;
     queue[tail++] = s;
     who[s] = NOBODY;                            /* sie springt nicht ueber sich */
+    /* Breitensuche nur ueber Spruenge: Ueber eine Figur
+     * auf das freie Feld dahinter, von dort weiter. Die
+     * eigene Figur wird kurz weggenommen, damit sie sich
+     * nicht selbst als Sprungbrett dient. */
     while (head < tail) {
         n = queue[head++];
         for (k = 0; k < NUM_DIRS; k++) {
@@ -247,6 +271,9 @@ FindMoves(word s)
             if (!inside || house[b] == goal) reach[numReach++] = b;
         }
     }
+    /* Einfache Schritte erst nach den Spruengen, und nur
+     * auf Felder, die kein Sprung schon erreicht hat.
+     * Im Zielhaus darf man ruecken, es aber nicht verlassen. */
     for (k = 0; k < NUM_DIRS; k++) {            /* einfache Schritte */
         a = nb[s][k];
         if (a == NO_NODE || who[a] != NOBODY || seen[a] == seenNow) continue;
@@ -353,6 +380,9 @@ static word    numCand, thinkAt, thinkBest, thinkPl, thinkLv;
 static sword   thinkVal;
 
 /* Kosten einer Figur auf Feld n */
+/* Kosten einer Figur: Weglaenge im Quadrat, damit keine
+ * Nachzuegler zurueckbleiben. Zuschlaege fuer Start- und
+ * fremde Haeuser; die Zahlen sind Erfahrungswerte. */
 static sword
 Cost(word p, word n)
 {
@@ -377,6 +407,9 @@ Cost(word p, word n)
 static Boolean endGame;                 /* TRUE = EndCost benutzen */
 #define END_STONES  3                   /* so viele duerfen noch draussen sein */
 
+/* Endspiel: Wenige Figuren draussen, dann zaehlt nur noch,
+ * wie weit sie von den freien Plaetzen im Zielhaus sind.
+ * 60 je Figur draussen macht Hineinkommen immer wichtiger. */
 static sword
 EndCost(word p)
 {
@@ -409,6 +442,9 @@ EndCost(word p)
 
 /* Was bringt es, Figur i nach b zu setzen? c = Cost ihres Feldes,
  * im Endspiel EndCost der Stellung */
+/* Gewinn eines Zuges: Kosten vorher minus nachher. Im
+ * Endspiel wird der Zug probeweise ausgefuehrt und die
+ * ganze Stellung neu bewertet, danach zurueckgenommen. */
 static sword
 Gain(word p, word i, word b, sword c)
 {
@@ -475,6 +511,9 @@ ThinkStart(word p, word level)
 
 /* Einen Zug aus der engeren Wahl pruefen. RUECKGABE: TRUE = fertig; der
  * beste steht dann in cand[thinkBest] (NO_NODE = kein Zug moeglich) */
+/* Schwer prueft je Kandidat auch den besten eigenen
+ * Folgezug und nimmt den besten Gesamtwert. Ein Aufruf
+ * je Kandidat, damit die Oberflaeche nicht stockt. */
 static Boolean
 ThinkStep(void)
 {

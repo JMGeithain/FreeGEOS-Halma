@@ -37,6 +37,9 @@ NoMoreSlices(Bitmap *bm)
 
 #pragma code_seg("PaintCode")
 
+/* Leinwand und Materialblock: ein Byte je Punkt in der
+ * eigenen Palette. Holz, Tischtuch, Abdunkel-Tabellen
+ * und Raster-Tabellen liegen hintereinander in sArt. */
 #define CANVAS_MAX  24000U      /* groesstes Stueck in Punkten: eine Figur samt
                                  * Schatten passt in jeder Groesse hinein */
 #define CV_PAL      (sizeof(CBitmap))           /* Lage der Palette */
@@ -81,6 +84,9 @@ Unpack(byte *d, const byte *s, word n)
 
 /* Den Block fuellen, wenn es ihn noch nicht gibt. RUECKGABE: FALSE = kein
  * Speicher */
+/* Material einmal fuellen: Holz und Tabellen aus den
+ * erzeugten Daten entpacken, Tischtuch als Zufalls-
+ * muster. Welche Tabelle gilt, entscheidet sRgb. */
 static Boolean
 ArtInit(void)
 {
@@ -179,6 +185,9 @@ FeltBox(sword l, sword t, sword r, sword b)
 
 /* Trapez mit waagerechter Ober- und Unterkante; daraus besteht der ganze
  * Stern. Kanten in 1/65536 Punkt, Zuwachs je Zeile. */
+/* Trapez mit Festkomma-Kanten: xl/xr und ihre Schritte
+ * dl/dr in 1/65536 Punkt je Zeile. So laeuft die Kante
+ * ohne Gleitkomma und ohne Wurzel ueber die Zeilen. */
 typedef struct {
     sword   y0, y1;             /* Zeilen y0 .. y1 - 1 */
     byte    kind;               /* Holzart */
@@ -301,6 +310,9 @@ static word      shOff[NUM_SHAPES];
 static word      sShapeEnd;             /* so viel ist schon belegt */
 
 /* Platz fuer eine Form nehmen */
+/* Platz fuer eine Form im Formenblock. Reicht er nicht,
+ * wird die Form 1x1 statt abzustuerzen; sie ist dann
+ * praktisch unsichtbar, das Spiel laeuft weiter. */
 static byte *
 NewShape(word nr, sword w, sword h)
 {
@@ -324,6 +336,10 @@ NewShape(word nr, sword w, sword h)
  *              weich vom Holz abhebt.
  * PARAMETER:   m   Vorlage, MASTER_W x MASTER_H Bytes
  ***********************************************************************/
+/* Figur aus der grossen Vorlage verkleinern: Jeder
+ * Zielpunkt mittelt die Vorlagepunkte darunter. Nur
+ * teilweise bedeckte Punkte werden dunkler oder zum
+ * Schatten; die Schwellen sind Erfahrungswerte. */
 static void
 ScalePawn(word nr, sword w, sword h, const byte *m)
 {
@@ -364,6 +380,10 @@ ScalePawn(word nr, sword w, sword h, const byte *m)
 }
 
 /* Runde Formen: q = Abstand von der Mitte zum Quadrat, 16384 = Rand */
+/* Runde Formen aus dem Abstand zur Mitte: q ist das
+ * Abstandsquadrat in Normierung 128 = Rand. Stufen
+ * darin geben Schatten, Mulde, Ring und Zeiger; die
+ * Grenzwerte sind Gestaltungswerte ohne Herleitung. */
 static byte
 RoundValue(word nr, word q, sword dx, sword dy)
 {
@@ -475,6 +495,9 @@ BuildShapes(sword u)
  * ZWECK:       Eine Form in das Stueck malen, linke obere Ecke bei x, y.
  * PARAMETER:   ramp    Farbreihe: C_PAWN + 16 * Farbe oder C_GOLD
  ***********************************************************************/
+/* Form in die Leinwand setzen: 0 ist durchsichtig,
+ * Werte unter 16 sind Farben ab ramp, darueber steht
+ * eine Abdunkel-Stufe, die den Untergrund umfaerbt. */
 static void
 DrawShape(word nr, sword x, sword y, byte ramp)
 {
@@ -503,6 +526,10 @@ DrawShape(word nr, sword x, sword y, byte ramp)
  ***********************************************************************/
 
 /* RUECKGABE: FALSE = kein Speicher */
+/* Leinwand zeigen: Bei echten Farben geht die eigene
+ * Palette mit ans Bild, sonst wird ueber die Raster-
+ * tabelle auf 256 oder 16 GEOS-Farben umgerechnet,
+ * bei 16 Farben zuletzt zwei Punkte je Byte gepackt. */
 static Boolean
 CanvasOpen(sword l, sword t, sword r, sword b)
 {

@@ -9,6 +9,9 @@
  ***********************************************************************/
 
 /* n Bytes ab d mit v fuellen; pair = v * 0x101 */
+/* Pixel-Schleifen in Assembler, weil sie je Bild viele
+ * tausend Punkte anfassen: FillPair fuellt mit einem
+ * Farbpaar, erst wortweise, dann das letzte Byte. */
 extern void FillPair(byte *d, word pair, word n);
 #pragma aux FillPair =          \
     "shr cx,1"                  \
@@ -21,6 +24,9 @@ extern void FillPair(byte *d, word pair, word n);
 /* Holz: n Punkte ab d aus der 256 Bytes langen Zeile tex, ab Spalte x;
  * am Ende der Zeile geht es vorn weiter. base = erste Farbe der Reihe.
  * n muss groesser als 0 sein. */
+/* WoodRun: Holzzeile aus der Textur lesen, Basis-
+ * farbe dazuzaehlen, in die Leinwand schreiben. bl
+ * laeuft in der Textur rund, bh bleibt die Zeile. */
 extern void WoodRun(byte *d, const byte *tex, word x, byte base, word n);
 #pragma aux WoodRun =           \
     "push ds"                   \
@@ -37,6 +43,9 @@ extern void WoodRun(byte *d, const byte *tex, word x, byte base, word n);
     modify exact [al bx cx di];
 
 /* n Punkte ab d durch die Tabelle tab (256 Bytes) ersetzen, n > 0 */
+/* MapRun: jeden Punkt durch eine Tabelle ersetzen,
+ * fuer Abdunkeln, Aufhellen und Farbraster. xlatb
+ * macht das in einem Befehl je Punkt. */
 extern void MapRun(byte *d, const byte *tab, word n);
 #pragma aux MapRun =            \
     "push ds"                   \

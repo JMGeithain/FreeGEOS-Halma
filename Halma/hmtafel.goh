@@ -17,6 +17,9 @@
  ***********************************************************************/
 
 /* Farbnamen: Index in colTab; ab CL_SEAT die Farben der Spieler */
+/* Farben der Tafel in zwei Fassungen: 16 GEOS-Farben
+ * und die 256er-Palette. P(r,g,b) rechnet den Index
+ * im Farbwuerfel der GEOS-Palette aus. */
 #define CL_BLACK    0
 #define CL_WHITE    1
 #define CL_BAR      2           /* GEOS-Grau */
@@ -60,6 +63,9 @@ Fill(word c, sword l, sword t, sword r, sword b)
  *              Text
  ***********************************************************************/
 
+/* Text wird in tBuf zusammengesetzt und dann gezeichnet;
+ * TStr schneidet am Pufferende ab, statt zu ueberlaufen.
+ * So bleiben Namen und Zahlen ohne sprintf moeglich. */
 static char  tBuf[120];                 /* hier werden Texte zusammengesetzt */
 static word  tLen;
 
@@ -110,6 +116,9 @@ static sword fontDy;                    /* siehe Font() */
  *              Text um den halben Unterschied nach unten (TDraw), damit er
  *              in seiner Zeile mittig bleibt.
  ***********************************************************************/
+/* Schrift in der naechstkleineren vorhandenen Groesse;
+ * fontDy gleicht den Unterschied zur Wunschgroesse aus,
+ * damit die Zeilen trotzdem im Raster bleiben. */
 static void
 Font(word size, Boolean bold)
 {
@@ -277,6 +286,9 @@ PaintRow(word p)
 }
 
 /* Teile von SIDE_... neu zeichnen */
+/* Seitentafel nur in den Teilen neu zeichnen, die in
+ * parts stehen: Kopf, Spielerzeilen, Meldung, Knoepfe.
+ * SIDE_ALL malt erst den ganzen Hintergrund neu. */
 static void
 PaintSide(word parts)
 {
@@ -366,6 +378,9 @@ PanelRow(sword y, sword col, const char *left, word right, optr unit)
     TDraw(AT_RIGHT, pnr - Z(18), y);
 }
 
+/* Tafel in der Brettmitte: Willkommen, Rekorde oder
+ * Endstand, je nach sPanel. Sie wird von GEOS direkt
+ * gezeichnet und beim Brettzeichnen ausgespart. */
 static void
 PaintPanel(void)
 {

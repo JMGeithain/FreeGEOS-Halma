@@ -107,6 +107,9 @@ PlaceStone(Stone *s)
  *              springen dabei an ihr Ziel.
  * AUFGERUFEN:  TakeSize und NewGame
  ***********************************************************************/
+/* Layout rechnet alles aus W x H neu: Massstab sz fuer
+ * Schrift und Tafel, bW die Breite des Brettbereichs,
+ * sU den Feldabstand. Die Seitentafel bekommt den Rest. */
 static void
 Layout(void)
 {
@@ -140,6 +143,9 @@ Layout(void)
     if (u > MAX_U) u = MAX_U;
     if (u < 14) u = 14;
     sU = u;
+    /* Die Faktoren 1385/1370 und 1620/1430 sind die
+     * Ausdehnung des jeweiligen Bretts in Hundertsteln
+     * von sU; sie stehen so im Code, ohne Herleitung. */
     if (sGame.board == BOARD_STAR) {
         sRow = (sword) ((sdword) u * 16 * 762 / 1000);
         w = (sword) ((sdword) u * 1385 / 100);
@@ -170,6 +176,9 @@ Layout(void)
     pnt = (H - Z(PANEL_H)) / 2;
     pnb = pnt + Z(PANEL_H);
 
+    /* Groessenaenderung beendet laufende Bewegungen:
+     * Figuren springen an ihr Ziel, Konfetti verschwindet,
+     * danach wird einmal alles neu gezeichnet (sFull). */
     for (i = 0; i < NUM_BITS; i++) bits[i].on = bits[i].shown = FALSE;
     if (sPhase == PH_MOVE) {                    /* Sprung abkuerzen */
         sPathAt = sPathN;
@@ -267,6 +276,9 @@ Glide(sword a, sword b, word t, word d)
 }
 
 /* Naechsten Sprung auf dem Weg sPath beginnen */
+/* Naechsten Sprung des Weges sPath beginnen. jump wird
+ * an der Feldentfernung erkannt: Sprungfelder liegen
+ * doppelt so weit auseinander wie Schrittfelder. */
 static void
 NextHop(Stone *s)
 {
@@ -307,6 +319,10 @@ StepStone(Stone *s)
     t = (word) s->t;
     d = s->dur;
 
+    /* Jede Bewegungsart ist ein kleiner Ablauf ueber
+     * t von dur Schritten: Fallen mit Abfedern, Huepfen
+     * mit Schwungholen, Nicken, Schuetteln, Tanzen,
+     * Gleiten. Negatives t heisst: noch warten. */
     switch (s->anim) {
     case A_DROP:                                /* faellt vom Himmel */
         s->moved = TRUE;
@@ -439,6 +455,9 @@ StepFaces(void)
 
 /* Alle Figuren so aufstellen, wie stones[][] es sagt. drop = sie fallen
  * eine nach der anderen herunter */
+/* Figuren aus stones[][] aufstellen. Beim Fallenlassen
+ * bekommt jede eine negative Startzeit, damit sie der
+ * Reihe nach und nicht alle zugleich herunterkommen. */
 static void
 SetStones(Boolean drop)
 {
@@ -536,6 +555,9 @@ GameOver(void)
 }
 
 /* Weitergeben an den Naechsten, der noch spielt und ziehen kann */
+/* Erst Eingesperrte auf ihren Platz setzen, dann den
+ * naechsten Spieler suchen, der noch ziehen kann.
+ * turn zaehlt die Runden, nicht die einzelnen Zuege. */
 static void
 NextPlayer(void)
 {
@@ -567,6 +589,9 @@ NextPlayer(void)
  *              from[], rueckwaerts gelesen.
  * PARAMETER:   to muss erreichbar sein
  ***********************************************************************/
+/* Zug ausfuehren: Weg aus from[] rueckwaerts lesen und
+ * in sPath drehen, Zug fuer Undo merken, Figur logisch
+ * sofort umsetzen; die Bewegung folgt als Animation. */
 static void
 StartMove(word nr, word to)
 {
@@ -583,6 +608,8 @@ StartMove(word nr, word to)
         if (n == a) break;
     }
     /* fuer "Zurueck" merken; ist die Liste voll, faellt das Aelteste weg */
+    /* Verlauf voll: Die aeltere Haelfte faellt weg,
+     * damit Undo immer die juengsten Zuege behaelt. */
     if (sHistN == MAX_HIST) {
         memmove(hist, hist + MAX_HIST / 2, sizeof(Hist) * (MAX_HIST / 2));
         sHistN = MAX_HIST / 2;
@@ -635,6 +662,9 @@ Landed(void)
 }
 
 /* Figur auswaehlen und zeigen, wohin sie kann. nr = NO_STONE: keine */
+/* Figur waehlen: Zielfelder aus reach[] in tgt[] kopieren,
+ * weil die naechste Zugsuche reach[] ueberschreibt.
+ * Ohne Ziel schuettelt sich die Figur statt zu huepfen. */
 static void
 Select(word nr)
 {
@@ -663,6 +693,9 @@ Select(word nr)
 }
 
 /* Einstellungen in ein neues Spiel uebernehmen und Figuren aufstellen */
+/* Neues Spiel: Einstellungen aus sSetup in sGame
+ * uebernehmen, Brett aufbauen, Startspieler zufaellig
+ * ziehen, Verlauf und Markierungen leer beginnen. */
 static void
 NewGame(void)
 {
@@ -706,6 +739,9 @@ NewGame(void)
  * ZWECK:       Angefangenes Spiel aus HALMA.DAT fortsetzen.
  * RUECKGABE:   FALSE = es gibt keins, oder der Eintrag passt nicht
  ***********************************************************************/
+/* Fortsetzen nur mit plausiblem Stand: Fassung, Brett,
+ * Spielerzahl und jede Figur auf einem eigenen Feld.
+ * Sonst gilt der Eintrag als nicht vorhanden. */
 static Boolean
 ResumeGame(void)
 {
@@ -733,6 +769,9 @@ ResumeGame(void)
 }
 
 /* Spielstand fuer HALMA.DAT zusammenstellen */
+/* Vor dem Speichern einen laufenden Zug zu Ende
+ * bringen: Sieg werten und weitergeben, damit der
+ * gespeicherte Stand immer am Zuganfang steht. */
 static void
 PackGame(void)
 {
@@ -756,6 +795,9 @@ PackGame(void)
  ***********************************************************************/
 
 /* Der Computer ist dran: erst kurz ueberlegen, dann ziehen */
+/* Computerzug mit Pausen: erst denken lassen, dann
+ * je Takt zwei Kandidaten pruefen und fruehestens
+ * nach wait Schritten ziehen, damit es lesbar bleibt. */
 static void
 ComputerStep(void)
 {
@@ -783,6 +825,9 @@ ComputerStep(void)
  * ZWECK:       Das ganze Spiel 1/30 Sekunde weiterrechnen.
  * AUFGERUFEN:  MSG_HMF_TICK
  ***********************************************************************/
+/* Ein Schritt fuer alles: Figuren, Konfetti, Gesichter,
+ * pulsierende Zielringe und die huepfende Mini-Figur
+ * in der Tafel; danach entscheidet sPhase den Ablauf. */
 static void
 Step(void)
 {
@@ -855,6 +900,9 @@ NodeAt(sword x, sword y)
 }
 
 /* Figur bei x, y (die vorderste) oder NO_STONE */
+/* Figur unter dem Zeiger: Trefferflaeche schmaler am
+ * Kopf als am Fuss, bei Ueberlappung gewinnt die
+     * vorderste, also die mit dem groessten cy. */
 static word
 StoneAt(sword x, sword y)
 {
@@ -997,6 +1045,9 @@ CanUndo(void)
     return FALSE;
 }
 
+/* Undo nimmt Zuege zurueck, bis ein Mensch dran ist:
+ * Computerzuege dazwischen werden mit zurueckgenommen,
+ * Plaetze und Rundenzaehler dabei wieder geoeffnet. */
 static void
 Undo(void)
 {
@@ -1058,6 +1109,9 @@ ClosePanel(void)
 }
 
 /* Klick auf das Spielfeld */
+/* Klick-Reihenfolge: erst Tafel-Knoepfe, dann eine
+ * offene Tafel schliessen, dann erst das Brett. Ein
+ * Zielring geht vor der Figur, die darauf stehen kann. */
 static void
 ClickAt(sword x, sword y)
 {

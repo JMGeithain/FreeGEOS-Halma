@@ -619,6 +619,9 @@
  ***********************************************************************/
 
 /* Orte auf dem Bild in 1/16 Bildpunkt, damit alles glatt laeuft */
+/* Festkomma 1/16 Punkt fuer Lagen und Bewegungen,
+ * damit Huepfen und Gleiten fein laufen, ohne dass
+ * Gleitkomma noetig wird. Z(v) ist der Schriftmassstab. */
 #define FIX(v)      ((sword) ((v) * 16))    /* Punkte -> 1/16 */
 #define PIX(v)      ((sword) ((v) >> 4))    /* 1/16 -> Punkte */
 
@@ -657,6 +660,10 @@ Wave(word turn, sword amp)
 
 /* ---------- Spielstand; steht so auch in HALMA.DAT ---------- */
 
+/* Achtung: Game wird als Block in HALMA.DAT geschrieben.
+ * Felder umordnen oder einfuegen macht alte Spielstaende
+ * unlesbar; dann GAME_VERSION erhoehen und ResumeGame
+ * die alte Fassung verwerfen lassen. */
 typedef struct {
     byte    version;                        /* GAME_VERSION */
     byte    running;                        /* TRUE = noch nicht zu Ende */
@@ -699,6 +706,9 @@ ColorOf(word p)
 
 /* ---------- Ablauf ---------- */
 
+/* Laufender Zustand: Modus, Zugabschnitt mit seiner
+ * Zeit sPhaseT, Auswahl, Zielringe, Tastatur-Zeiger,
+ * Weg des huepfenden und Spur des letzten Zuges. */
 static byte    sMode = M_GAME;
 static byte    sPhase = PH_IDLE;
 static word    sPhaseT;                     /* Schritte seit Beginn der Phase */
@@ -801,6 +811,9 @@ static byte    sOpts = OPT_SOUND | OPT_FACES;
 
 /* ---------- Zeitgeber ---------- */
 
+/* Zeitgeber als Einmal-Wecker: Jeder Takt stellt den
+ * naechsten selbst, schnell oder langsam oder gar
+ * nicht. sLast/sAcc messen die wirkliche Zeit dazwischen. */
 static TimerHandle sTimer;
 static word    sTimerId;
 static Boolean sTimerOn;
@@ -902,6 +915,9 @@ SetupOk(void)
  * AUFGERUFEN:  System beim Programmstart
  * PARAMETER:   attachFlags, launchBlock, extraState (nicht benutzt)
  ***********************************************************************/
+/* Start: Einstellungen und Rekorde laden, Farbmodus
+ * aus Anzeige oder GEOS.INI bestimmen, angefangenes
+ * Spiel fortsetzen oder neues mit Willkommenstafel. */
 @method HMProcessClass, MSG_GEN_PROCESS_OPEN_APPLICATION
 {
     DisplayScheme ds;
@@ -950,6 +966,9 @@ SetupOk(void)
  * AUFGERUFEN:  System beim Programmende
  * RUECKGABE:   MemHandle der Oberklasse
  ***********************************************************************/
+/* Ende: Partie in fortsetzbarem Stand sichern, dazu
+ * Optionen, Farben und Vollbild in die GEOS.INI.
+ * Erst PackGame, dann schreiben, sonst fehlt der Zug. */
 @method HMProcessClass, MSG_GEN_PROCESS_CLOSE_APPLICATION
 {
     StopTimer();
@@ -1079,6 +1098,10 @@ FieldInvalid(void)
  * AUFGERUFEN:  Zeitgeber, siehe ArmTimer
  * HINWEIS:     Bewegt sich nichts mehr, wird die Uhr nicht neu gestellt.
  ***********************************************************************/
+/* Takt: wirkliche Zeit seit dem letzten Takt in
+ * Schritten nachholen, hoechstens MAX_CATCHUP, damit
+ * ein langsamer Rechner nicht in Rueckstand geraet.
+ * Danach zeichnen und den naechsten Wecker stellen. */
 @method HMFieldClass, MSG_HMF_TICK
 {
     dword now = TimerGetCount();
@@ -1186,6 +1209,9 @@ Confirm(void)
 
 /* Taste aus MSG_META_KBD_CHAR. RUECKGABE: TRUE = verbraucht.
  * character: oberes Byte Zeichensatz (CS_CONTROL = Steuertaste) */
+/* Tasten des Spielfelds: Pfeile bewegen den Zeiger auch
+ * bei Wiederholung, alle anderen Tasten nur beim ersten
+ * Druck. Rueckgabe TRUE heisst: Taste ist verbraucht. */
 @method HMFieldClass, MSG_HMF_KEY
 {
     byte    c = (byte) character;
@@ -1273,6 +1299,9 @@ DialogState(word board, word num)
 }
 
 /* Dialog mit den letzten Einstellungen fuellen und zeigen */
+/* Dialog Neues Spiel: sSetup in die Felder schreiben,
+ * beim Beginnen zuruecklesen und sichern. Leere Namen
+ * werden zu Spieler 1 bis 6, ungueltige Zahl zu 2. */
 @method HMFieldClass, MSG_HMF_ASK_NEW
 {
     word i;

@@ -38,6 +38,9 @@ StarY(sword v)
 
 /* Sechszackiger Stern, m = wie weit er ueber die aeusseren Felder ragt
  * (1/100 Reihe); houses = Spitzen in den Farben der Haeuser */
+/* Stern aus acht Trapezen: sechs Spitzen in Hausfarben
+ * und das Sechseck in der Mitte. Mit groesserem m und
+ * Randfarbe entsteht derselbe Stern als Rahmen darunter. */
 static void
 AddStar(sword m, Boolean houses)
 {
@@ -90,6 +93,9 @@ AddOrnament(sword x, sword y)
 }
 
 /* Alle Teile des Bretts fuer die jetzige Groesse berechnen */
+/* Feldmitten in Bildpunkten (1/16) berechnen; nur der
+ * Stern braucht Trapeze, das Quadrat wird je Feld als
+ * Rechteck gemalt und braucht keine Vorberechnung. */
 static void
 BuildBoard(void)
 {
@@ -144,6 +150,9 @@ PaintStarNodes(void)
 
 /* Felder des Quadrats: Schachbrett aus zwei Hoelzern, Haeuser farbig mit
  * einer Einlage aus dunklem Holz als Grenze */
+/* Quadrat: Schachbrett aus hellem und dunklem Holz,
+ * Haeuser in ihrer Farbe, Grenzen als dunkle Einlage.
+ * Erst alle Felder, dann die Grenzen darueber. */
 static void
 PaintQuadNodes(void)
 {
@@ -269,6 +278,9 @@ InCanvas(const Box *b)
  * PARAMETER:   x       Mitte der Figur
  *              t, w, h Oberkante, Breite und Hoehe der gezeichneten Form
  ***********************************************************************/
+/* Gesicht auf die Figur malen: Augenlage und -groesse
+ * als Anteile der Figurform, Pupillen nach lx/ly.
+ * Die Anteile sind Gestaltungswerte ohne Herleitung. */
 static void
 PaintFace(const Stone *s, sword x, sword t, sword w, sword h)
 {
@@ -338,6 +350,9 @@ CenterShape(word nr, word n, byte ramp)
 /***********************************************************************
  *              Alles, was sich bewegt, in das Stueck malen
  ***********************************************************************/
+/* Bewegliches in Malreihenfolge: Spur und Ringe unten,
+ * Schatten vor allen Figuren, Figuren von hinten nach
+ * vorn, Konfetti zuletzt obenauf. */
 static void
 PaintThings(void)
 {
@@ -355,6 +370,9 @@ PaintThings(void)
     }
     if (sCursor != NO_NODE) CenterShape(SH_CURSOR, sCursor, C_GOLD);
 
+        /* Einsortieren nach cy: Hintere zuerst malen.
+         * Huepfende Figuren zaehlen als ganz vorn, damit
+         * sie nie hinter einer stehenden verschwinden. */
     for (s = stone; s < stone + sStones; s++) {
         if (s->hidden) continue;
         StoneRect(s, &b);
@@ -416,6 +434,9 @@ Compose(sword l, sword t, sword r, sword b)
 }
 
 /* Dasselbe, aber die Tafel aussparen */
+/* Wie Compose, aber die Tafel in der Mitte aussparen:
+ * Das Rechteck wird um sie herum in bis zu vier
+ * Teilrechtecke geschnitten, statt sie zu uebermalen. */
 static void
 ComposeAround(sword l, sword t, sword r, sword b)
 {
@@ -470,6 +491,10 @@ static word sDirtyN;
  *              Punkte haben als einzeln und noch in ein Stueck passen. So
  *              erscheint eine Figur immer auf einmal und nicht in Teilen.
  ***********************************************************************/
+/* Aenderungsrechtecke sammeln und verschmelzen, wenn
+ * das gemeinsame Rechteck kaum groesser ist als beide
+ * einzeln. Die 600 Punkte Zuschlag sind ein Erfahrungs-
+ * wert; bei voller Liste wird zwangsweise verschmolzen. */
 static void
 Dirty(const Box *n)
 {
@@ -557,6 +582,9 @@ CheckThings(Boolean report)
  * AUFGERUFEN:  MSG_HMF_TICK
  * VERAENDERT:  sFull, sPanelNew, sSide (danach 0)
  ***********************************************************************/
+/* Ein Bild ausgeben: Entweder alles neu (sFull) oder
+ * nur die vorgemerkten Rechtecke. Seitentafel und Tafel
+ * zeichnet GEOS direkt, das Brett kommt aus dem Speicher. */
 static void
 DrawChanges(void)
 {
