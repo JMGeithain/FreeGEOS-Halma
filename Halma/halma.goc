@@ -1,0 +1,1381 @@
+/***********************************************************************
+ *
+ *  PROJEKT:   Halma 1.0 fuer FreeGEOS
+ *  DATEI:     halma.goc  -  Hauptdatei: Klassen, Oberflaeche, Nachrichten
+ *
+ *  Das alte Brettspiel um den kuerzesten Weg ins gegenueberliegende Haus,
+ *  auf dem Sternbrett (2, 3, 4 oder 6 Spieler) und auf dem quadratischen
+ *  Brett (2 bis 4 Spieler). Jeden Platz kann auch der Computer besetzen.
+ *
+ *  SPDX-License-Identifier: Apache-2.0
+ *  2026 (c) Johannes Moeller, Syhra
+ *
+ ***********************************************************************/
+
+/* So liest sich das Programm:
+ *   halma.goc     diese Datei: Klassen, Menues, Dialoge, globaler Zustand,
+ *                 ganz unten die Nachrichten (@method)
+ *   hmregel.goh   Bretter, erlaubte Zuege, Computergegner
+ *   hmlogik.goh   Spielablauf, Bewegung der Figuren, Eingaben
+ *   hmbild.goh    das Brett und was sich darauf geaendert hat
+ *   hmtafel.goh   Seitentafel und Tafel
+ *   hmmal.goh     Bilder im Speicher zusammensetzen, dazu hmasm.h
+ *   hmton.goh     die Klaenge
+ *   hmdaten.goh   Farben, Holz und Figur (erzeugt, nicht lesen)
+ *   hmicon.goh, hmlogo.goh   Programmsymbol und Logo
+ *
+ * Ablauf: Solange sich etwas bewegt, schickt ein Zeitgeber dem Spielfeld
+ * HMField 30-mal je Sekunde MSG_HMF_TICK. Dort rechnet Step() (hmlogik.goh)
+ * einen Schritt weiter, danach zeichnet DrawChanges() (hmbild.goh) nur die
+ * Stellen neu, an denen sich etwas geaendert hat. Warten alle, blinzeln nur
+ * noch die Gesichter; dafuer genuegt ein langsamer Takt. Ohne Gesichter
+ * steht die Uhr dann ganz, und das Spiel kostet keine Rechenzeit.
+ *
+ * Groesse: Das Spielfeld W x H ist immer so gross wie die Ansicht. Aendert
+ * sie sich, teilt Layout() alles neu ein und berechnet Brett und Figuren
+ * neu. Schrift und Abstaende gibt es 1fach, 1,5fach und 2fach; Z(v) rechnet
+ * um.
+ */
+
+@include <stdapp.goh>
+@include <Objects/helpCC.goh>
+#include <timer.h>
+#include <string.h>
+#include <input.h>
+#include <initfile.h>
+#include <sound.h>
+#include "hmasm.h"
+
+/***********************************************************************
+ *              Konstanten
+ ***********************************************************************/
+
+#define HELP_FILE   "Halma Hilfe"           /* USERDATA\HELP */
+#define INI_CAT     "Halma"                 /* Abschnitt in GEOS.INI */
+
+#define MIN_W       560         /* kleinstes Spielfeld */
+#define MIN_H       330
+#define MAX_W       2000        /* groesstes: 16 * W muss in ein sword passen */
+#define MAX_H       1900
+#define MAX_U       84          /* groesster Abstand zweier Felder; mehr
+                                 * passt nicht in den Block der Formen */
+#define PANEL_W     288         /* Tafel, 1fach */
+#define PANEL_H     154
+
+/* Zeit: ein Schritt dauert 2 Ticks der GEOS-Uhr (60 je Sekunde) */
+#define STEP_TICKS  2
+#define SLOW_TICKS  8           /* Takt, wenn nur die Gesichter leben */
+#define MAX_CATCHUP 5           /* langsamer Rechner: so viele Schritte je
+                                 * Bild nachholen, darueber laeuft es langsamer */
+#define MINI_TIME   65          /* so lange huepft die Figur in der Seitentafel */
+
+/* Spiel */
+#define NAME_LEN    12
+#define MAX_ALL     60          /* Figuren: 6 x 10 oder 4 x 13 oder 2 x 19 */
+#define MAX_HIST    800         /* so viele Zuege merkt sich "Zurueck" */
+#define MAX_TURNS   300         /* siehe AllOver */
+#define NUM_REC     7           /* Rekorde: je Brett und Spielerzahl */
+#define NO_STONE    0xffff
+#define GAME_VERSION 1          /* Aufbau von Game */
+
+/* Mitspieler */
+#define PL_HUMAN    1
+#define PL_COMP     2
+
+/* Spielzustand (sMode) */
+#define M_GAME      1
+#define M_OVER      2
+
+/* Abschnitte eines Zuges (sPhase), siehe hmlogik.goh */
+#define PH_IDLE     0
+#define PH_DEAL     1
+#define PH_MOVE     2
+#define PH_PARTY    3
+
+/* Tafel (sPanel) */
+#define PN_NONE     0
+#define PN_TITLE    1
+#define PN_OVER     2
+#define PN_REC      3
+
+/* Knoepfe in der Seitentafel; Druckknopf i hat in sBtn die Nummer i + 1 */
+#define BTN_HINT    0
+#define BTN_UNDO    1
+#define BTN_NEW     2
+#define NUM_BTN     3
+
+/* Optionen: Bits von HMOptList und sOpts */
+#define OPT_SOUND   1
+#define OPT_FACES   2           /* Gesichter */
+#define OPT_QUICK   4           /* schneller ziehen */
+
+/* Farben: Kennungen von HMColorList */
+#define COL_16      0
+#define COL_RGB     1           /* 256 Farben von GEOS, gerastert */
+#define COL_TRUE    2           /* eigene Palette, fuer 64K Farben und mehr */
+
+/* Klaenge, Index in sndTab (hmton.goh) */
+#define SND_HOP0    0           /* ... 7: Spruenge, immer hoeher */
+#define SND_DROP    8
+#define SND_PICK    9
+#define SND_NO      10
+#define SND_HOME    11
+#define SND_HINT    12
+#define SND_BACK    13
+#define SND_WIN     14
+#define NUM_SND     15
+
+/***********************************************************************
+ *              Klassen
+ ***********************************************************************/
+
+/* Prozess: Start, Ende und die Klaenge */
+@class HMProcessClass, GenProcessClass;
+    @message void MSG_HMP_SOUND(word snd);  /* Klang SND_... spielen */
+@endc;
+
+/* Inhalt der Ansicht: meldet neue Groessen, gibt Tasten an das Spielfeld */
+@class HMContentClass, VisContentClass;
+@endc;
+
+/* Das Spielfeld. Alle Menuepunkte schicken ihre Nachricht hierher;
+ * Handler ganz unten in dieser Datei. */
+@class HMFieldClass, VisClass;
+    @message void MSG_HMF_TICK();           /* vom Zeitgeber */
+    @message Boolean MSG_HMF_KEY(word character, word flags);
+    @message void MSG_HMF_ASK_NEW();        /* Dialog "Neues Spiel" */
+    @message (GEN_ITEM_GROUP_APPLY_MSG) MSG_HMF_DIALOG; /* darin: Brett, Zahl */
+    @message void MSG_HMF_START();          /* darin: Spiel beginnen */
+    @message void MSG_HMF_HINT();           /* Tipp */
+    @message void MSG_HMF_UNDO();           /* Zug zurueck */
+    @message void MSG_HMF_RECORDS();        /* Rekorde zeigen */
+    @message void MSG_HMF_FULLSCREEN();     /* volle Fenstergroesse ein/aus */
+    @message void MSG_HMF_CLEAR_REC();      /* Rekorde loeschen */
+    @message (GEN_BOOLEAN_GROUP_APPLY_MSG) MSG_HMF_SET_OPTIONS;
+    @message (GEN_ITEM_GROUP_APPLY_MSG) MSG_HMF_SET_COLORS;
+@endc;
+
+/* neverSaved: Der Prozess-Zustand wird nicht in eine Datei gesichert */
+@classdecl HMProcessClass, neverSaved;
+@classdecl HMContentClass;
+@classdecl HMFieldClass;
+
+/***********************************************************************
+ *              Programm, Symbol, Texte
+ ***********************************************************************/
+
+@start AppResource;
+
+@object GenApplicationClass HMApp = {
+    GI_visMoniker = list { @HMTextMoniker, @HMLargeIconMoniker,
+                           @HMSmallIconMoniker, @HMTinyIconMoniker,
+                           @HMMiniIconMoniker };
+    GI_comp = @HMPrimary;
+    gcnList(MANUFACTURER_ID_GEOWORKS, GAGCNLT_WINDOWS) = @HMPrimary;
+    ATTR_GEN_HELP_FILE = HELP_FILE;
+}
+
+@visMoniker HMTextMoniker = "Halma";
+
+@end AppResource;
+
+@start ICONRESOURCE, data;
+@include "hmicon.goh"
+@include "hmlogo.goh"
+@end ICONRESOURCE;
+
+/* Alle Texte im Spielfeld - im ResEdit uebersetzbar. Umlaute im
+ * GEOS-Zeichensatz als Oktalzahl: \212 = ae, \232 = oe, \237 = ue,
+ * \247 = scharfes s. */
+@start StringsUI, data;
+
+@chunk char StrName[]      = "Halma";
+/* Seitentafel */
+@chunk char StrZug[]       = "Zug ";
+@chunk char StrPlatz[]     = ". Platz";
+@chunk char StrTipp[]      = "Tipp";
+@chunk char StrZurueck[]   = "Zug zur\237ck";
+@chunk char StrNeu[]       = "Neues Spiel";
+/* Mitteilungen; vor den meisten steht der Name des Spielers */
+@chunk char StrAufbau[]    = "Alle Figuren auf ihre Pl\212tze!";
+@chunk char StrGruss[]     = "Viel Spa\247!";
+@chunk char StrDran[]      = "ist dran. W\212hle eine Figur!";
+@chunk char StrDenkt[]     = "\237berlegt ...";
+@chunk char StrWohin[]     = "- wohin soll sie h\237pfen?";
+@chunk char StrFest[]      = "Diese Figur kann gerade nicht ziehen.";
+@chunk char StrVorschlag[] = "Vorschlag: auf den hellen Ring.";
+@chunk char StrFertig[]    = "hat alle ins Haus gebracht!";
+/* Begruessung */
+@chunk char StrWillkommen[] = "Willkommen!";
+@chunk char StrTitel1[]    = "Bring alle ins Haus gegen\237ber.";
+@chunk char StrTitel2[]    = "Zieh ein Feld weit oder spring";
+@chunk char StrTitel3[]    = "\237ber andere, so oft es geht.";
+@chunk char StrTitel4[]    = "Mitspieler, Brett: \"Neues Spiel\"";
+@chunk char StrLos[]       = "Klick oder Leertaste: Los geht's!";
+/* Spielende und Rekorde */
+@chunk char StrEnde[]      = "Das Spiel ist aus";
+@chunk char StrNeuRek[]    = "Neuer Rekord!";
+@chunk char StrNochmal[]   = "Klick: noch einmal spielen";
+@chunk char StrRekorde[]   = "Rekorde: die wenigsten Z\237ge";
+@chunk char StrRecS2[]     = "Stern, 2 Spieler";
+@chunk char StrRecS3[]     = "Stern, 3 Spieler";
+@chunk char StrRecS4[]     = "Stern, 4 Spieler";
+@chunk char StrRecS6[]     = "Stern, 6 Spieler";
+@chunk char StrRecQ2[]     = "Quadrat, 2 Spieler";
+@chunk char StrRecQ3[]     = "Quadrat, 3 Spieler";
+@chunk char StrRecQ4[]     = "Quadrat, 4 Spieler";
+@chunk char StrZu[]        = "Klick: schlie\247en";
+/* Namen beim allerersten Start */
+@chunk char StrSpieler1[]  = "Spieler 1";
+@chunk char StrSpieler2[]  = "Frieda";
+@chunk char StrSpieler3[]  = "Otto";
+@chunk char StrSpieler4[]  = "Emma";
+@chunk char StrSpieler5[]  = "Paul";
+@chunk char StrSpieler6[]  = "Lotte";
+
+@end StringsUI;
+
+/* Farben, Holz und Figur */
+@include "hmdaten.goh"
+
+/***********************************************************************
+ *              Hauptfenster
+ ***********************************************************************/
+
+@start Interface;
+
+/* Laesst sich in der Groesse aendern und oeffnet sich maximiert (siehe
+ * MSG_GEN_PROCESS_OPEN_APPLICATION) */
+@object GenPrimaryClass HMPrimary = {
+    GI_attrs = @default | GA_KBD_SEARCH_PATH;
+    GI_comp = @HMFileMenu, @HMGameMenu, @HMOptMenu, @HMView,
+              @HMAboutDialog, @HMNewDialog, @HMClearDialog;
+    HINT_SIZE_WINDOW_AS_DESIRED;
+    HINT_CENTER_WINDOW;
+    ATTR_GEN_HELP_CONTEXT = "TOC";
+}
+
+/* ---------- Datei (Beenden fuegt die UI selbst an) ---------- */
+
+@object GenInteractionClass HMFileMenu = {
+    GI_comp = @HMAboutDialog2;
+    GII_visibility = GIV_POPUP;
+    ATTR_GEN_INTERACTION_GROUP_TYPE = (GIGT_FILE_MENU);
+}
+@object GenTriggerClass HMAboutDialog2 = {
+    GI_visMoniker = 'I', "Info \237ber Halma";
+    GTI_destination = @HMAboutDialog;
+    GTI_actionMsg = MSG_GEN_INTERACTION_INITIATE;
+    HINT_TRIGGER_BRINGS_UP_WINDOW;
+}
+
+/* Info-Fenster wie bei Rechner, Metronom und Wuerfelglueck */
+@object GenInteractionClass HMAboutDialog = {
+    GI_visMoniker = "Info \237ber Halma";
+    GI_comp = @HMAboutLine1, @HMAboutLine2, @HMAboutLogoGlyph,
+              @HMAboutLine4, @HMAboutLine5, @HMAboutOK;
+    GII_visibility = GIV_DIALOG;
+    GII_attrs = @default | GIA_MODAL | GIA_NOT_USER_INITIATABLE;
+    HINT_CENTER_CHILDREN_HORIZONTALLY;
+    HINT_MINIMUM_SIZE = { SST_PIXELS | 200, 0, 0 };     /* ganzer Titel */
+}
+@object GenGlyphClass HMAboutLine1 = { GI_visMoniker = "Halma"; }
+@object GenGlyphClass HMAboutLine2 = { GI_visMoniker = "Version 1.0"; }
+@object GenGlyphClass HMAboutLogoGlyph = { GI_visMoniker = list { @HMAboutLogo }; }
+@object GenGlyphClass HMAboutLine4 = { GI_visMoniker = "2026 \251 by M\232llerjaner"; }
+@object GenGlyphClass HMAboutLine5 = { GI_visMoniker = "Johannes M\232ller, Syhra"; }
+/* VMO_CANCEL: auch Esc schliesst das Fenster */
+@object GenTriggerClass HMAboutOK = {
+    GI_visMoniker = @VMO_CANCEL, "OK";
+    GI_attrs = @default | GA_SIGNAL_INTERACTION_COMPLETE;
+    HINT_SEEK_REPLY_BAR;
+    HINT_DEFAULT_DEFAULT_ACTION;
+}
+
+/* ---------- Spiel ---------- */
+
+@object GenInteractionClass HMGameMenu = {
+    GI_visMoniker = 'S', "Spiel";
+    GI_comp = @HMNewTrigger, @HMHintTrigger, @HMUndoTrigger, @HMRecTrigger,
+              @HMFullTrigger;
+    GII_visibility = GIV_POPUP;
+}
+@object GenTriggerClass HMNewTrigger = {
+    GI_visMoniker = 'N', "Neues Spiel (N)";
+    GTI_destination = @HMField;  GTI_actionMsg = MSG_HMF_ASK_NEW;
+    HINT_TRIGGER_BRINGS_UP_WINDOW;
+}
+@object GenTriggerClass HMHintTrigger = {
+    GI_visMoniker = 'T', "Tipp (H)";
+    GTI_destination = @HMField;  GTI_actionMsg = MSG_HMF_HINT;
+}
+@object GenTriggerClass HMUndoTrigger = {
+    GI_visMoniker = 'Z', "Zug zur\237ck (Z)";
+    GTI_destination = @HMField;  GTI_actionMsg = MSG_HMF_UNDO;
+}
+@object GenTriggerClass HMRecTrigger = {
+    GI_visMoniker = 'R', "Rekorde (R)";
+    GTI_destination = @HMField;  GTI_actionMsg = MSG_HMF_RECORDS;
+}
+@object GenTriggerClass HMFullTrigger = {
+    GI_visMoniker = 'V', "Volle Fenstergr\232\247e ein/aus (V)";
+    GTI_destination = @HMField;  GTI_actionMsg = MSG_HMF_FULLSCREEN;
+}
+
+/* Dialog "Neues Spiel": oben Brett, Zahl der Spieler und Staerke des
+ * Computers, darunter je Spieler eine Zeile. MSG_HMF_ASK_NEW fuellt ihn
+ * aus, MSG_HMF_START liest ihn. MSG_HMF_DIALOG sperrt die Zeilen, die zur
+ * gewaehlten Zahl nicht gebraucht werden. */
+@object GenInteractionClass HMNewDialog = {
+    GI_visMoniker = "Neues Spiel";
+    GI_comp = @HMBoardList, @HMNumList, @HMLevelList, @HMSeats,
+              @HMNewOK, @HMNewCancel;
+    GII_visibility = GIV_DIALOG;
+    GII_attrs = @default | GIA_MODAL | GIA_NOT_USER_INITIATABLE;
+}
+@object GenItemGroupClass HMBoardList = {
+    GI_visMoniker = "Brett:";
+    GI_comp = @HMBoard0, @HMBoard1;
+    GIGI_selection = BOARD_STAR;
+    GIGI_destination = @HMField;
+    GIGI_applyMsg = MSG_HMF_DIALOG;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMBoard0 = { GI_visMoniker = "Stern";    GII_identifier = BOARD_STAR; }
+@object GenItemClass HMBoard1 = { GI_visMoniker = "Quadrat";  GII_identifier = BOARD_QUAD; }
+
+@object GenItemGroupClass HMNumList = {
+    GI_visMoniker = "Spieler:";
+    GI_comp = @HMNum2, @HMNum3, @HMNum4, @HMNum6;
+    GIGI_selection = 2;
+    GIGI_destination = @HMField;
+    GIGI_applyMsg = MSG_HMF_DIALOG;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMNum2 = { GI_visMoniker = "2";  GII_identifier = 2; }
+@object GenItemClass HMNum3 = { GI_visMoniker = "3";  GII_identifier = 3; }
+@object GenItemClass HMNum4 = { GI_visMoniker = "4";  GII_identifier = 4; }
+@object GenItemClass HMNum6 = { GI_visMoniker = "6";  GII_identifier = 6; }
+
+@object GenItemGroupClass HMLevelList = {
+    GI_visMoniker = "Computer spielt:";
+    GI_comp = @HMLevel0, @HMLevel1, @HMLevel2;
+    GIGI_selection = LV_EASY;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMLevel0 = { GI_visMoniker = "leicht";  GII_identifier = LV_EASY; }
+@object GenItemClass HMLevel1 = { GI_visMoniker = "mittel";  GII_identifier = LV_MID; }
+@object GenItemClass HMLevel2 = { GI_visMoniker = "stark";   GII_identifier = LV_HARD; }
+
+/* Je Spieler eine Zeile: Name und Mensch / Computer */
+@object GenInteractionClass HMSeats = {
+    GI_comp = @HMSeat1, @HMSeat2, @HMSeat3, @HMSeat4, @HMSeat5, @HMSeat6;
+    HINT_DRAW_IN_BOX;
+}
+@object GenInteractionClass HMSeat1 = {
+    GI_comp = @HMName1, @HMKind1;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenTextClass HMName1 = {
+    GI_visMoniker = "1.";
+    GTXI_maxLength = NAME_LEN;
+    GTXI_attrs = @default | GTA_SINGLE_LINE_TEXT;
+    HINT_FIXED_SIZE = { SST_AVG_CHAR_WIDTHS | 14, 0, 0 };
+    HINT_DEFAULT_FOCUS;
+}
+@object GenItemGroupClass HMKind1 = {
+    GI_comp = @HMHuman1, @HMComp1;
+    GIGI_selection = PL_HUMAN;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMHuman1 = { GI_visMoniker = "Mensch";    GII_identifier = PL_HUMAN; }
+@object GenItemClass HMComp1  = { GI_visMoniker = "Computer";  GII_identifier = PL_COMP; }
+
+@object GenInteractionClass HMSeat2 = {
+    GI_comp = @HMName2, @HMKind2;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenTextClass HMName2 = {
+    GI_visMoniker = "2.";
+    GTXI_maxLength = NAME_LEN;
+    GTXI_attrs = @default | GTA_SINGLE_LINE_TEXT;
+    HINT_FIXED_SIZE = { SST_AVG_CHAR_WIDTHS | 14, 0, 0 };
+}
+@object GenItemGroupClass HMKind2 = {
+    GI_comp = @HMHuman2, @HMComp2;
+    GIGI_selection = PL_COMP;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMHuman2 = { GI_visMoniker = "Mensch";    GII_identifier = PL_HUMAN; }
+@object GenItemClass HMComp2  = { GI_visMoniker = "Computer";  GII_identifier = PL_COMP; }
+
+@object GenInteractionClass HMSeat3 = {
+    GI_comp = @HMName3, @HMKind3;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenTextClass HMName3 = {
+    GI_visMoniker = "3.";
+    GTXI_maxLength = NAME_LEN;
+    GTXI_attrs = @default | GTA_SINGLE_LINE_TEXT;
+    HINT_FIXED_SIZE = { SST_AVG_CHAR_WIDTHS | 14, 0, 0 };
+}
+@object GenItemGroupClass HMKind3 = {
+    GI_comp = @HMHuman3, @HMComp3;
+    GIGI_selection = PL_COMP;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMHuman3 = { GI_visMoniker = "Mensch";    GII_identifier = PL_HUMAN; }
+@object GenItemClass HMComp3  = { GI_visMoniker = "Computer";  GII_identifier = PL_COMP; }
+
+@object GenInteractionClass HMSeat4 = {
+    GI_comp = @HMName4, @HMKind4;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenTextClass HMName4 = {
+    GI_visMoniker = "4.";
+    GTXI_maxLength = NAME_LEN;
+    GTXI_attrs = @default | GTA_SINGLE_LINE_TEXT;
+    HINT_FIXED_SIZE = { SST_AVG_CHAR_WIDTHS | 14, 0, 0 };
+}
+@object GenItemGroupClass HMKind4 = {
+    GI_comp = @HMHuman4, @HMComp4;
+    GIGI_selection = PL_COMP;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMHuman4 = { GI_visMoniker = "Mensch";    GII_identifier = PL_HUMAN; }
+@object GenItemClass HMComp4  = { GI_visMoniker = "Computer";  GII_identifier = PL_COMP; }
+
+@object GenInteractionClass HMSeat5 = {
+    GI_comp = @HMName5, @HMKind5;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenTextClass HMName5 = {
+    GI_visMoniker = "5.";
+    GTXI_maxLength = NAME_LEN;
+    GTXI_attrs = @default | GTA_SINGLE_LINE_TEXT;
+    HINT_FIXED_SIZE = { SST_AVG_CHAR_WIDTHS | 14, 0, 0 };
+}
+@object GenItemGroupClass HMKind5 = {
+    GI_comp = @HMHuman5, @HMComp5;
+    GIGI_selection = PL_COMP;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMHuman5 = { GI_visMoniker = "Mensch";    GII_identifier = PL_HUMAN; }
+@object GenItemClass HMComp5  = { GI_visMoniker = "Computer";  GII_identifier = PL_COMP; }
+
+@object GenInteractionClass HMSeat6 = {
+    GI_comp = @HMName6, @HMKind6;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenTextClass HMName6 = {
+    GI_visMoniker = "6.";
+    GTXI_maxLength = NAME_LEN;
+    GTXI_attrs = @default | GTA_SINGLE_LINE_TEXT;
+    HINT_FIXED_SIZE = { SST_AVG_CHAR_WIDTHS | 14, 0, 0 };
+}
+@object GenItemGroupClass HMKind6 = {
+    GI_comp = @HMHuman6, @HMComp6;
+    GIGI_selection = PL_COMP;
+    HINT_ORIENT_CHILDREN_HORIZONTALLY;
+}
+@object GenItemClass HMHuman6 = { GI_visMoniker = "Mensch";    GII_identifier = PL_HUMAN; }
+@object GenItemClass HMComp6  = { GI_visMoniker = "Computer";  GII_identifier = PL_COMP; }
+
+@object GenTriggerClass HMNewOK = {
+    GI_visMoniker = "Spiel beginnen";
+    GTI_destination = @HMField;  GTI_actionMsg = MSG_HMF_START;
+    GI_attrs = @default | GA_SIGNAL_INTERACTION_COMPLETE;
+    HINT_SEEK_REPLY_BAR;
+    HINT_DEFAULT_DEFAULT_ACTION;
+}
+@object GenTriggerClass HMNewCancel = {
+    GI_visMoniker = @VMO_CANCEL, "Abbrechen";
+    GI_attrs = @default | GA_SIGNAL_INTERACTION_COMPLETE;
+    HINT_SEEK_REPLY_BAR;
+}
+
+/* ---------- Optionen ---------- */
+
+@object GenInteractionClass HMOptMenu = {
+    GI_visMoniker = 'O', "Optionen";
+    GI_comp = @HMOptList, @HMColorGroup, @HMClearTrigger;
+    GII_visibility = GIV_POPUP;
+}
+@object GenBooleanGroupClass HMOptList = {
+    GI_comp = @HMOptSound, @HMOptFaces, @HMOptQuick;
+    GBGI_selectedBooleans = OPT_SOUND | OPT_FACES;
+    GBGI_destination = @HMField;
+    GBGI_applyMsg = MSG_HMF_SET_OPTIONS;
+}
+@object GenBooleanClass HMOptSound = {
+    GI_visMoniker = 'T', "T\232ne (T)";
+    GBI_identifier = OPT_SOUND;
+}
+@object GenBooleanClass HMOptFaces = {
+    GI_visMoniker = 'G', "Figuren haben Gesichter (G)";
+    GBI_identifier = OPT_FACES;
+}
+@object GenBooleanClass HMOptQuick = {
+    GI_visMoniker = 'S', "Schneller ziehen";
+    GBI_identifier = OPT_QUICK;
+}
+
+/* Farbsatz; beim ersten Start passend zum Bildschirm gewaehlt */
+@object GenInteractionClass HMColorGroup = {
+    GI_comp = @HMColorList;
+    GII_visibility = GIV_SUB_GROUP;
+}
+@object GenItemGroupClass HMColorList = {
+    GI_comp = @HMCol16, @HMColRGB, @HMColTrue;
+    GIGI_selection = COL_RGB;
+    GIGI_destination = @HMField;
+    GIGI_applyMsg = MSG_HMF_SET_COLORS;
+}
+@object GenItemClass HMCol16 = {
+    GI_visMoniker = '1', "16 Farben";
+    GII_identifier = COL_16;
+}
+@object GenItemClass HMColRGB = {
+    GI_visMoniker = '2', "256 Farben";
+    GII_identifier = COL_RGB;
+}
+@object GenItemClass HMColTrue = {
+    GI_visMoniker = 'E', "Echte Farben (ab 64K)";
+    GII_identifier = COL_TRUE;
+}
+@object GenTriggerClass HMClearTrigger = {
+    GI_visMoniker = 'l', "Rekorde l\232schen";  /* "..." haengt GEOS an */
+    GTI_destination = @HMClearDialog;
+    GTI_actionMsg = MSG_GEN_INTERACTION_INITIATE;
+    HINT_TRIGGER_BRINGS_UP_WINDOW;
+}
+
+/* Rueckfrage. "Abbrechen" ist vorgewaehlt und gilt auch bei Esc
+ * (VMO_CANCEL), damit Enter nicht aus Versehen loescht. */
+@object GenInteractionClass HMClearDialog = {
+    GI_visMoniker = "Rekorde l\232schen";
+    GI_comp = @HMClearText, @HMClearYes, @HMClearNo;
+    GII_visibility = GIV_DIALOG;
+    GII_attrs = @default | GIA_MODAL | GIA_NOT_USER_INITIATABLE;
+}
+@object GenGlyphClass HMClearText = {
+    GI_visMoniker = "Alle Rekorde wirklich l\232schen?";
+}
+@object GenTriggerClass HMClearYes = {
+    GI_visMoniker = "L\232schen";
+    GTI_destination = @HMField;  GTI_actionMsg = MSG_HMF_CLEAR_REC;
+    GI_attrs = @default | GA_SIGNAL_INTERACTION_COMPLETE;
+    HINT_SEEK_REPLY_BAR;
+}
+@object GenTriggerClass HMClearNo = {
+    GI_visMoniker = @VMO_CANCEL, "Abbrechen";
+    GI_attrs = @default | GA_SIGNAL_INTERACTION_COMPLETE;
+    HINT_SEEK_REPLY_BAR;
+    HINT_DEFAULT_DEFAULT_ACTION;
+    HINT_DEFAULT_FOCUS;
+}
+
+/* ---------- Spielfeld ---------- */
+
+/* Fuellt das ganze Fenster, keine Bildlaufleisten; alle Tasten gehen an
+ * HMContent. Die Anfangsgroesse gilt fuer das nicht maximierte Fenster. */
+@object GenViewClass HMView = {
+    GI_attrs = @default | GA_KBD_SEARCH_PATH;
+    GVI_content = @HMContent;
+    GVI_attrs = @default | GVA_FOCUSABLE | GVA_SEND_ALL_KBD_CHARS;
+    GVI_color = { C_DARK_GRAY, 0, 0, 0 };
+    HINT_EXPAND_WIDTH_TO_FIT_PARENT;
+    HINT_EXPAND_HEIGHT_TO_FIT_PARENT;
+    HINT_INITIAL_SIZE = { SST_PCT_OF_FIELD_WIDTH | PCT_75,
+                          SST_PCT_OF_FIELD_HEIGHT | PCT_70, 0 };
+    HINT_MINIMUM_SIZE = { SST_PIXELS | MIN_W, SST_PIXELS | MIN_H, 0 };
+    HINT_DEFAULT_FOCUS;
+    HINT_DEFAULT_TARGET;
+}
+
+@end Interface;
+
+/* Inhalt der Ansicht, immer so gross wie sie, mit dem Spielfeld als
+ * einzigem Kind */
+@start Content;
+
+@object HMContentClass HMContent = {
+    VCI_comp = @HMField;
+    VCNI_view = HMView;
+    VCNI_attrs = @default | VCNA_SAME_WIDTH_AS_VIEW | VCNA_SAME_HEIGHT_AS_VIEW;
+}
+@object HMFieldClass HMField = {
+}
+
+@end Content;
+
+/***********************************************************************
+ *              Globaler Zustand
+ ***********************************************************************/
+
+/* Orte auf dem Bild in 1/16 Bildpunkt, damit alles glatt laeuft */
+#define FIX(v)      ((sword) ((v) * 16))    /* Punkte -> 1/16 */
+#define PIX(v)      ((sword) ((v) >> 4))    /* 1/16 -> Punkte */
+
+/* Massstab fuer Schrift und Abstaende: sz = 2, 3, 4 bedeutet 1fach,
+ * 1,5fach, 2fach */
+static sword   sz = 2;
+static FontID  sFont = FID_BERKELEY;    /* Systemschrift, siehe Font() */
+#define Z(v)        ((sword) ((sword) (v) * sz / 2))
+
+/* Groesse des Spielfelds und die Aufteilung daraus, siehe Layout */
+static sword   W = MIN_W, H = MIN_H;
+static sword   sLaidW, sLaidH;              /* dafuer wurde gerechnet, 0 = nie */
+static sword   bW;                          /* Breite des Brettbereichs */
+static sword   sU = 20;                     /* Abstand zweier Felder, Punkte */
+static sword   sRow;                        /* Abstand zweier Reihen, 1/16 */
+static sword   sOrgX, sOrgY;                /* Feld mit x = 0, y = 0, 1/16 */
+static sword   rowT, rowH, btnT;            /* Seitentafel: Zeilen, Knoepfe */
+static sword   pnl, pnt, pnr, pnb;          /* Rechteck der Tafel */
+
+/* Rechteck; rechts und unten gehoeren nicht mehr dazu */
+typedef struct {
+    sword l, t, r, b;
+} Box;
+#define OVERLAP(l1, t1, r1, b1, l2, t2, r2, b2) \
+    ((l1) < (r2) && (l2) < (r1) && (t1) < (b2) && (t2) < (b1))
+
+/* Dreieckswelle: 0 .. amp .. 0 auf einem vollen Umlauf von turn */
+static sword
+Wave(word turn, sword amp)
+{
+    word v = turn >> 8;
+    return (sword) ((sdword) amp * (v < 128 ? v : 255 - v) / 128);
+}
+
+@include "hmregel.goh"
+
+/* ---------- Spielstand; steht so auch in der GEOS.INI ---------- */
+
+typedef struct {
+    byte    version;                        /* GAME_VERSION */
+    byte    running;                        /* TRUE = noch nicht zu Ende */
+    byte    board;                          /* BOARD_... */
+    byte    num, cur;                       /* Spieler; wer dran ist */
+    byte    level;                          /* LV_... */
+    byte    helped;                         /* Tipp oder Zurueck benutzt */
+    word    turn;                           /* der wievielte Zug */
+    byte    kind[MAX_SEATS];                /* PL_... */
+    byte    place[MAX_SEATS];               /* 1. Platz ..., 0 = unterwegs */
+    char    name[MAX_SEATS][NAME_LEN + 1];
+    byte    at[MAX_SEATS][MAX_STONES];      /* Felder, nur beim Sichern gueltig */
+} Game;
+static Game    sGame;
+
+/* Einstellung fuer das naechste Spiel */
+typedef struct {
+    byte    board, num, level;
+    byte    kind[MAX_SEATS];
+    char    name[MAX_SEATS][NAME_LEN + 1];
+} Setup;
+static Setup   sSetup;
+
+/* Rekorde; turns = 0: noch keiner */
+typedef struct {
+    char    name[NAME_LEN + 1];
+    word    turns;
+} Record;
+static Record  sRec[NUM_REC];
+static Boolean sNewRec;
+
+/* Farbe eines Spielers = Farbe seines Hauses. Auf dem Quadrat gibt es nur
+ * vier Haeuser: rot, gelb, blau, gruen. */
+static const byte quadCol[4] = { 0, 1, 3, 5 };
+static word
+ColorOf(word p)
+{
+    return (sGame.board == BOARD_STAR) ? seatOf[p] : quadCol[seatOf[p]];
+}
+
+/* ---------- Ablauf ---------- */
+
+static byte    sMode = M_GAME;
+static byte    sPhase = PH_IDLE;
+static word    sPhaseT;                     /* Schritte seit Beginn der Phase */
+static Boolean sThinking;                   /* ThinkStart ist schon gelaufen */
+static word    sSel = NO_STONE;             /* ausgewaehlte Figur */
+static word    tgt[MAX_NODES], numTgt;      /* wohin sie kann */
+static word    sHint = NO_NODE;             /* vorgeschlagenes Ziel */
+static word    sCursor = NO_NODE;           /* Zeiger der Tastatur */
+static word    sHover = NO_STONE;           /* Figur unter der Maus */
+static word    sPath[MAX_NODES], sPathN, sPathAt;   /* Weg des Zuges */
+static word    sMover;                      /* wer ihn geht */
+static word    sTrace[MAX_NODES], sTraceN;  /* Spur des letzten Zuges */
+
+/* Gespielte Zuege, fuer "Zurueck" */
+typedef struct {
+    byte    nr;                             /* Figur */
+    byte    from, to;
+} Hist;
+static Hist    hist[MAX_HIST];
+static word    sHistN;
+
+/* ---------- Figuren ---------- */
+
+/* Figur Nummer i des Spielers p ist stone[p * numSt + i]; ihr Feld steht
+ * auch in stones[p][i], wo die Regeln es suchen. */
+typedef struct {
+    byte    pl, col;            /* Spieler und Farbe */
+    word    node;               /* Feld, beim Huepfen schon das naechste */
+    /* So sieht sie gerade aus: */
+    sword   cx, cy;             /* Fusspunkt auf dem Brett, 1/16 */
+    sword   high;               /* Hoehe darueber, 1/16 */
+    sword   shake;              /* seitlich verrueckt, Punkte */
+    byte    pose;               /* POSE_... */
+    byte    blink;              /* so viele Schritte sind die Augen noch zu */
+    sbyte   lx, ly;             /* wohin sie schaut: -1, 0, 1 */
+    Boolean happy;
+    Boolean hidden;             /* noch nicht auf dem Brett */
+    /* Bewegung, siehe StepStone: */
+    byte    anim;               /* A_... */
+    sword   t;                  /* Schritt; unter 0 = wartet noch */
+    word    dur;                /* so viele Schritte dauert sie */
+    sword   sx, sy;             /* wo sie begonnen hat */
+    Boolean jump;               /* Sprung ueber eine Figur, sonst Schritt */
+    /* Zeichnen: */
+    Boolean moved;              /* neu zeichnen */
+    Boolean shown;              /* steht in old auf dem Bildschirm */
+    Box     old;
+} Stone;
+#define A_NONE      0
+#define A_DROP      1           /* faellt aufs Brett */
+#define A_HOP       2           /* zieht */
+#define A_PICKED    3           /* ausgewaehlt */
+#define A_NOD       4           /* Maus darueber */
+#define A_SHAKE     5           /* kann nicht ziehen */
+#define A_DANCE     6           /* gewonnen */
+#define A_SLIDE     7           /* Zug zurueck */
+static Stone   stone[MAX_ALL];
+static word    sStones;
+
+/* Konfetti */
+#define NUM_BITS    30
+typedef struct {
+    Boolean on;
+    byte    col;
+    sword   x, y, vx, vy;       /* 1/16 Punkt */
+    word    turn, spin;         /* Winkel und Drehung je Schritt */
+    Boolean shown;
+    sword   ox, oy;             /* hier steht es auf dem Bildschirm */
+} Bit;
+static Bit     bits[NUM_BITS];
+
+/* ---------- Zeichnen ---------- */
+
+static GStateHandle curGs;                  /* hierhin malen alle Funktionen */
+static byte    sRgb = COL_RGB;              /* COL_... */
+static sword   orgX, orgY;                  /* Ecke des Spielfelds im Fenster */
+static Boolean sOpen;                       /* Fenster ist zu sehen */
+static Boolean sFull;                       /* beim naechsten Tick alles neu */
+static word    sPulse, sPulseT;             /* Groesse der Ringe */
+static word    sSide;                       /* Teile der Seitentafel: */
+#define SIDE_HEAD   1
+#define SIDE_MSG    2
+#define SIDE_BTN    4
+#define SIDE_MINI   8                       /* nur die huepfende Figur */
+#define SIDE_ROW    16                      /* Spieler 0; << p fuer die anderen */
+#define SIDE_ROWS   (63 * SIDE_ROW)
+#define SIDE_ALL    0xffff
+
+/* ---------- Seitentafel, Tafel, Einstellungen ---------- */
+
+static byte    sPanel;                      /* PN_... */
+static Boolean sPanelNew;                   /* eben erschienen, verschwunden */
+static const char *sMsgName;                /* Mitteilung: Name und Text */
+static optr    sMsg;
+static Boolean sMsgLoud;                    /* hervorgehoben */
+static byte    sBtn;                        /* gedrueckter Knopf + 1 */
+static word    sMiniT;
+static word    sQuiet;                      /* siehe Snd */
+static byte    sOpts = OPT_SOUND | OPT_FACES;
+
+/* ---------- Zeitgeber ---------- */
+
+static TimerHandle sTimer;
+static word    sTimerId;
+static Boolean sTimerOn;
+static Boolean sSlow;                       /* ... im langsamen Takt */
+static dword   sLast;                       /* TimerGetCount beim letzten Tick */
+static word    sAcc;                        /* noch nicht verbrauchte Ticks */
+
+/* Text aus StringsUI. Der Block ist gesperrt, solange das Programm laeuft
+ * (siehe MSG_GEN_PROCESS_OPEN_APPLICATION), darum gilt der Zeiger immer. */
+#define STR(o)      ((char *) LMemDeref(o))
+
+/* Funktionen, die schon weiter oben gebraucht werden */
+static Boolean BtnCan(word i);
+static void    PaintPanel(void);
+static void    PaintSide(word parts);
+
+@include "hmton.goh"
+@include "hmmal.goh"
+@include "hmbild.goh"
+@include "hmtafel.goh"
+@include "hmlogik.goh"
+
+/***********************************************************************
+ *              Zeitgeber
+ ***********************************************************************/
+
+/* Naechsten Tick bestellen. Der Zeitgeber laeuft nur einmal ab und wird
+ * am Ende von MSG_HMF_TICK neu gestellt; so stauen sich auf langsamen
+ * Rechnern keine Nachrichten. Hat das Zeichnen schon einen Teil der Zeit
+ * verbraucht, kommt der naechste Tick entsprechend frueher. */
+static void
+ArmTimer(word ticks)
+{
+    if (!sTimerOn && sOpen) {
+        sTimerOn = TRUE;
+        sTimer = TimerStart(TIMER_EVENT_ONE_SHOT, @HMField,
+                            TimerGetCount() == sLast ? ticks : ticks - 1,
+                            MSG_HMF_TICK, 0, &sTimerId);
+    }
+}
+
+static void
+StopTimer(void)
+{
+    if (sTimerOn) {
+        TimerStop(sTimer, sTimerId);
+        sTimerOn = FALSE;
+        sSlow = FALSE;
+    }
+}
+
+/* Es gibt etwas zu tun: voller Takt, auch wenn die Uhr stand oder langsam
+ * ging. Die Zeit seit dem letzten Tick zaehlt dann nicht. */
+static void
+WakeUp(void)
+{
+    if (sSlow) StopTimer();
+    if (!sTimerOn) sLast = TimerGetCount();
+    ArmTimer(STEP_TICKS);
+}
+
+/***********************************************************************
+ *              Prozess: Start, Ende, Klang
+ ***********************************************************************/
+
+/* Mitspieler beim allerersten Start: ein Mensch gegen den Computer */
+static void
+DefaultSetup(void)
+{
+    static const optr names[MAX_SEATS] = {
+        @StrSpieler1, @StrSpieler2, @StrSpieler3, @StrSpieler4, @StrSpieler5, @StrSpieler6
+    };
+    word i;
+
+    sSetup.board = BOARD_STAR;
+    sSetup.num = 2;
+    sSetup.level = LV_EASY;
+    for (i = 0; i < MAX_SEATS; i++) {
+        strncpy(sSetup.name[i], STR(names[i]), NAME_LEN);
+        sSetup.name[i][NAME_LEN] = 0;
+        sSetup.kind[i] = i ? PL_COMP : PL_HUMAN;
+    }
+}
+
+/* Passt der Eintrag aus der GEOS.INI? */
+static Boolean
+SetupOk(void)
+{
+    return sSetup.board <= BOARD_QUAD && sSetup.level <= LV_HARD &&
+           (sSetup.num == 6 || (sSetup.num >= 2 && sSetup.num <= 4));
+}
+
+/***********************************************************************
+ *              MSG_GEN_PROCESS_OPEN_APPLICATION (HMProcessClass)
+ ***********************************************************************
+ * ZWECK:       Programmstart: Texte sperren, Einstellungen lesen,
+ *              Klaenge anmelden, Farben passend zum Bildschirm waehlen,
+ *              ein angefangenes Spiel fortsetzen, Fenster maximieren.
+ * AUFGERUFEN:  System beim Programmstart
+ * PARAMETER:   attachFlags, launchBlock, extraState (nicht benutzt)
+ ***********************************************************************/
+@method HMProcessClass, MSG_GEN_PROCESS_OPEN_APPLICATION
+{
+    DisplayScheme ds;
+    word          w, dc;
+    Boolean       colKnown, full = TRUE;
+    dword         size;                 /* Systemgroesse, nicht benutzt */
+
+    MemLock(OptrToHandle(@StrName));
+    sFont = GrGetDefFontID(&size);
+    sSeed = TimerGetCount() * 40503L + 1;
+
+    /* InitFileReadInteger gibt FALSE zurueck, wenn der Eintrag da ist */
+    if (!InitFileReadInteger(INI_CAT, "Optionen", &w)) sOpts = (byte) w;
+    if (!InitFileReadInteger(INI_CAT, "Vollbild", &w)) full = (w != 0);
+    colKnown = !InitFileReadInteger(INI_CAT, "Farben", &w) && w <= COL_TRUE;
+    if (colKnown) sRgb = (byte) w;
+    if (!ReadBlock("Rekorde", sRec, sizeof(sRec))) memset(sRec, 0, sizeof(sRec));
+    if (!ReadBlock("Spieler", &sSetup, sizeof(sSetup)) || !SetupOk()) DefaultSetup();
+    SoundInit();
+
+    /* Der Bildschirm muss bekannt sein, bevor das Fenster aufgeht */
+    @call HMApp::MSG_GEN_APPLICATION_GET_DISPLAY_SCHEME(&ds);
+    dc = (ds.DS_displayType & DT_DISP_CLASS) >> DT_DISP_CLASS_OFFSET;
+    if (!colKnown) {
+        sRgb = (dc == DC_CF_RGB) ? COL_TRUE :
+               (dc == DC_COLOR_8 || dc == DC_GRAY_8) ? COL_RGB : COL_16;
+    }
+
+    if (!ResumeGame()) {
+        NewGame();
+        sPanel = PN_TITLE;
+    }
+    if (full) @call HMPrimary::MSG_GEN_DISPLAY_SET_MAXIMIZED();
+
+    @callsuper();
+
+    @call HMColorList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(sRgb, FALSE);
+    @call HMOptList::MSG_GEN_BOOLEAN_GROUP_SET_GROUP_STATE(sOpts, 0);
+}
+
+/***********************************************************************
+ *              MSG_GEN_PROCESS_CLOSE_APPLICATION (HMProcessClass)
+ ***********************************************************************
+ * ZWECK:       Programmende: Zeitgeber anhalten, Klaenge freigeben,
+ *              Einstellungen und ein angefangenes Spiel sichern.
+ * AUFGERUFEN:  System beim Programmende
+ * RUECKGABE:   MemHandle der Oberklasse
+ ***********************************************************************/
+@method HMProcessClass, MSG_GEN_PROCESS_CLOSE_APPLICATION
+{
+    StopTimer();
+    SoundExit();
+    PackGame();
+    InitFileWriteData(INI_CAT, "Partie", &sGame, sizeof(sGame));
+    InitFileWriteInteger(INI_CAT, "Optionen", sOpts);
+    InitFileWriteInteger(INI_CAT, "Farben", sRgb);
+    InitFileWriteInteger(INI_CAT, "Vollbild",
+                         @call HMPrimary::MSG_GEN_DISPLAY_GET_MAXIMIZED() ? 1 : 0);
+    InitFileCommit();
+    MemUnlock(OptrToHandle(@StrName));
+    return @callsuper();
+}
+
+/* Klang spielen: hier im Prozess-Thread, dem die Klaenge gehoeren */
+@method HMProcessClass, MSG_HMP_SOUND
+{
+    PlaySound(snd);
+}
+
+/***********************************************************************
+ *              Inhalt der Ansicht: Groesse, Tastatur
+ ***********************************************************************/
+
+/* Groesse der Ansicht uebernehmen, in den erlaubten Grenzen */
+static void
+TakeSize(word w, word h)
+{
+    W = (w < MIN_W) ? MIN_W : (w > MAX_W) ? MAX_W : (sword) w;
+    H = (h < MIN_H) ? MIN_H : (h > MAX_H) ? MAX_H : (sword) h;
+    if (W == sLaidW && H == sLaidH) return;
+    Layout();
+}
+
+/* GEOS soll das Spielfeld in der neuen Groesse anordnen und zeichnen */
+static void
+FieldInvalid(void)
+{
+    @call HMField::MSG_VIS_MARK_INVALID(VOF_GEOMETRY_INVALID | VOF_IMAGE_INVALID,
+                                        VUM_DELAYED_VIA_UI_QUEUE);
+}
+
+/* Fenster geht auf oder bekommt eine andere Groesse */
+@method HMContentClass, MSG_META_CONTENT_VIEW_WIN_OPENED
+{
+    TakeSize(viewWidth, viewHeight);
+    @callsuper();
+    FieldInvalid();
+}
+@method HMContentClass, MSG_META_CONTENT_VIEW_SIZE_CHANGED
+{
+    TakeSize(viewWidth, viewHeight);
+    @callsuper();
+    FieldInvalid();
+}
+
+/* Taste gedrueckt oder losgelassen: ohne Alt/Strg zuerst dem Spielfeld
+ * anbieten. Was es nicht kennt, bekommt die Oberklasse (Menuekuerzel). */
+@method HMContentClass, MSG_META_KBD_CHAR
+{
+    if (!(flags & CF_STATE_KEY) &&
+        !((flags >> 8) & (SS_LALT | SS_RALT | SS_LCTRL | SS_RCTRL))) {
+        if (@call HMField::MSG_HMF_KEY(character, flags)) return;
+    }
+    @callsuper();
+}
+
+/***********************************************************************
+ *              Spielfeld (HMFieldClass): Fenster und Zeichnen
+ ***********************************************************************/
+
+@method HMFieldClass, MSG_VIS_RECALC_SIZE
+{
+    return MAKE_SIZE_DWORD(W, H);
+}
+
+/* Fenster geht auf: ab jetzt wird gezeichnet, die Uhr laeuft */
+@method HMFieldClass, MSG_VIS_OPEN
+{
+    @callsuper();
+    sOpen = TRUE;
+    WakeUp();
+    @call HMView::MSG_META_GRAB_FOCUS_EXCL();
+    @call HMView::MSG_META_GRAB_TARGET_EXCL();
+}
+
+/* Fenster geht zu oder wird zum Symbol: Uhr anhalten, Zeichenflaechen
+ * freigeben */
+@method HMFieldClass, MSG_VIS_CLOSE
+{
+    sOpen = FALSE;
+    StopTimer();
+    ArtFree();
+    CanvasFree();
+    ShapesFree();
+    @callsuper();
+}
+
+/* GEOS will einen Teil des Spielfelds neu gezeichnet haben */
+@method HMFieldClass, MSG_VIS_DRAW
+{
+    Rectangle mb;
+
+    orgX = pself->VI_bounds.R_left;
+    orgY = pself->VI_bounds.R_top;
+    if (!sLaidW) return;
+    curGs = gstate;
+    GrSaveState(gstate);
+    GrApplyTranslation(gstate, MakeWWFixed(orgX), MakeWWFixed(orgY));
+    GrGetMaskBounds(gstate, &mb);       /* rechts/unten einschliesslich */
+    if (mb.R_right >= mb.R_left && mb.R_bottom >= mb.R_top) {
+        if (!sShapes) BuildShapes(sU);          /* war geschlossen */
+        if (ArtInit()) ComposeAround(mb.R_left, mb.R_top, mb.R_right + 1, mb.R_bottom + 1);
+        if (mb.R_right >= bW) PaintSide(SIDE_ALL);
+        if (sPanel) PaintPanel();
+    }
+    GrRestoreState(gstate);
+    curGs = NullHandle;
+}
+
+/***********************************************************************
+ *              MSG_HMF_TICK (HMFieldClass)
+ ***********************************************************************
+ * ZWECK:       Der Herzschlag: das Spiel um die vergangene Zeit
+ *              weiterrechnen und das Geaenderte zeichnen.
+ * AUFGERUFEN:  Zeitgeber, siehe ArmTimer
+ * HINWEIS:     Bewegt sich nichts mehr, wird die Uhr nicht neu gestellt.
+ ***********************************************************************/
+@method HMFieldClass, MSG_HMF_TICK
+{
+    dword now = TimerGetCount();
+    word  n;
+
+    sTimerOn = FALSE;
+    sSlow = FALSE;
+    if (!sOpen || !sLaidW) return;
+
+    /* Aus der vergangenen Zeit werden Schritte. Langsame Rechner lassen
+     * Bilder aus, das Spiel bleibt gleich schnell. */
+    n = (now - sLast > 60) ? 60 : (word) (now - sLast);
+    sLast = now;
+    sAcc += n;
+    n = sAcc / STEP_TICKS;
+    sAcc -= n * STEP_TICKS;
+    if (n > MAX_CATCHUP) n = MAX_CATCHUP;
+    while (n--) Step();
+    DrawChanges();
+    n = Busy();
+    if (n) ArmTimer(n == 2 ? STEP_TICKS : SLOW_TICKS);
+    sSlow = (n == 1);
+}
+
+/***********************************************************************
+ *              Spielfeld: Maus und Tastatur
+ ***********************************************************************/
+
+/* Zeiger bewegt */
+@method HMFieldClass, MSG_META_PTR
+{
+    word old = sHover;
+
+    retVal->flags = MRF_PROCESSED;
+    HoverAt(xPosition - pself->VI_bounds.R_left, yPosition - pself->VI_bounds.R_top);
+    if (sHover != old) WakeUp();
+}
+
+/* Maustaste gedrueckt */
+@method HMFieldClass, MSG_META_START_SELECT
+{
+    retVal->flags = MRF_PROCESSED;
+    @send HMView::MSG_META_GRAB_FOCUS_EXCL();
+    ClickAt(xPosition - pself->VI_bounds.R_left, yPosition - pself->VI_bounds.R_top);
+    /* Knopf gedrueckt: Das Loslassen soll auf jeden Fall hier ankommen */
+    if (sBtn) @call HMField::MSG_VIS_GRAB_MOUSE();
+    WakeUp();
+}
+
+/* ... und losgelassen: Der Knopf wirkt erst jetzt, wie bei GEOS ueblich,
+ * und nur, wenn der Zeiger noch auf ihm steht */
+@method HMFieldClass, MSG_META_END_SELECT
+{
+    sword x = xPosition - pself->VI_bounds.R_left;
+    sword y = yPosition - pself->VI_bounds.R_top;
+    word  i;
+    Box   b;
+
+    retVal->flags = MRF_PROCESSED;
+    if (!sBtn) return;
+    @call HMField::MSG_VIS_RELEASE_MOUSE();
+    i = sBtn - 1;
+    sBtn = 0;
+    sSide |= SIDE_BTN;
+    BtnRect(i, &b);
+    if (x >= b.l && x < b.r && y >= b.t && y < b.b) {
+        if (i == BTN_HINT) GiveHint();
+        else if (i == BTN_UNDO) Undo();
+        else @send HMField::MSG_HMF_ASK_NEW();
+    }
+    WakeUp();
+}
+
+static void
+Fullscreen(void)
+{
+    if (@call HMPrimary::MSG_GEN_DISPLAY_GET_MAXIMIZED()) {
+        @call HMPrimary::MSG_GEN_DISPLAY_SET_NOT_MAXIMIZED();
+    } else {
+        @call HMPrimary::MSG_GEN_DISPLAY_SET_MAXIMIZED();
+    }
+}
+
+/* Rekorde zeigen oder wieder schliessen */
+static void
+ToggleRecords(void)
+{
+    if (sPanel == PN_REC) ClosePanel();
+    else if (sPhase == PH_IDLE || sMode == M_OVER) {
+        Unselect();
+        SetPanel(PN_REC);
+    }
+}
+
+/* Eingabe oder Leertaste: Tafel schliessen, dem Tipp folgen oder das Feld
+ * unter dem Zeiger waehlen */
+static void
+Confirm(void)
+{
+    if (sPanel) ClosePanel();
+    else if (!HumanTurn()) return;
+    else if (sHint != NO_NODE) PickNode(sHint);
+    else if (sCursor != NO_NODE) PickNode(sCursor);
+}
+
+/* Taste aus MSG_META_KBD_CHAR. RUECKGABE: TRUE = verbraucht.
+ * character: oberes Byte Zeichensatz (CS_CONTROL = Steuertaste) */
+@method HMFieldClass, MSG_HMF_KEY
+{
+    byte    c = (byte) character;
+    Boolean used = TRUE;
+
+    if (flags & CF_RELEASE) return FALSE;
+    if ((character >> 8) == CS_CONTROL &&
+        (c == VC_UP || c == VC_DOWN || c == VC_LEFT || c == VC_RIGHT)) {
+        MoveCursor(c);                          /* auch mit Wiederholung */
+        WakeUp();
+        return TRUE;
+    }
+    if (!(flags & CF_FIRST_PRESS)) return FALSE;
+    if ((character >> 8) == CS_CONTROL) {
+        switch (c) {
+        case VC_ENTER:
+            Confirm();
+            break;
+        case VC_TAB:    CycleStone(); break;
+        case VC_BACKSPACE: Undo(); break;
+        case VC_ESCAPE:
+            if (sPanel) ClosePanel();
+            else if (sSel != NO_STONE) PickNode(NO_NODE);
+            else used = FALSE;
+            break;
+        case VC_F1:     HelpSendHelpNotification(HT_NORMAL_HELP, "TOC", HELP_FILE);
+                        break;
+        case VC_F2:     @send HMField::MSG_HMF_ASK_NEW(); break;
+        default:        used = FALSE;
+        }
+    } else {
+        switch (c) {
+        case ' ':
+            Confirm();
+            break;
+        case 'n': case 'N': @send HMField::MSG_HMF_ASK_NEW(); break;
+        case 'h': case 'H': GiveHint(); break;
+        case 'z': case 'Z': Undo(); break;
+        case 'r': case 'R': ToggleRecords(); break;
+        case 'v': case 'V': Fullscreen(); break;
+        case 't': case 'T': case 'g': case 'G':
+            sOpts ^= (c == 't' || c == 'T') ? OPT_SOUND : OPT_FACES;
+            @call HMOptList::MSG_GEN_BOOLEAN_GROUP_SET_GROUP_STATE(sOpts, 0);
+            if (c == 'g' || c == 'G') sFull = TRUE;
+            break;
+        default:        used = FALSE;
+        }
+    }
+    WakeUp();
+    return used;
+}
+
+/***********************************************************************
+ *              Spielfeld: Menues
+ ***********************************************************************/
+
+/* Nach einem Menuepunkt gehoert die Tastatur wieder dem Spielfeld */
+#define KEYS_BACK   @send HMView::MSG_META_GRAB_FOCUS_EXCL()
+
+/* Die Objekte der sechs Zeilen im Dialog "Neues Spiel" */
+static const optr seatRow[MAX_SEATS]  = { @HMSeat1, @HMSeat2, @HMSeat3, @HMSeat4, @HMSeat5, @HMSeat6 };
+static const optr seatName[MAX_SEATS] = { @HMName1, @HMName2, @HMName3, @HMName4, @HMName5, @HMName6 };
+static const optr seatKind[MAX_SEATS] = { @HMKind1, @HMKind2, @HMKind3, @HMKind4, @HMKind5, @HMKind6 };
+
+/* Zum Brett und zur Zahl der Spieler passend: Zeilen freigeben oder sperren,
+ * "6" gibt es nur auf dem Stern */
+static void
+DialogState(word board, word num)
+{
+    word i;
+    optr o;
+
+    if (board == BOARD_QUAD) {
+        @call HMNum6::MSG_GEN_SET_NOT_ENABLED(VUM_NOW);
+        if (num == 6) {
+            num = 4;
+            @call HMNumList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(num, FALSE);
+        }
+    } else @call HMNum6::MSG_GEN_SET_ENABLED(VUM_NOW);
+    for (i = 0; i < MAX_SEATS; i++) {
+        o = seatRow[i];
+        if (i < num) @call o::MSG_GEN_SET_ENABLED(VUM_NOW);
+        else @call o::MSG_GEN_SET_NOT_ENABLED(VUM_NOW);
+    }
+}
+
+/* Dialog mit den letzten Einstellungen fuellen und zeigen */
+@method HMFieldClass, MSG_HMF_ASK_NEW
+{
+    word i;
+    optr o;
+
+    for (i = 0; i < MAX_SEATS; i++) {
+        o = seatName[i];
+        @call o::MSG_VIS_TEXT_REPLACE_ALL_PTR(sSetup.name[i], 0);
+        o = seatKind[i];
+        @call o::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(sSetup.kind[i], FALSE);
+    }
+    @call HMBoardList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(sSetup.board, FALSE);
+    @call HMNumList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(sSetup.num, FALSE);
+    @call HMLevelList::MSG_GEN_ITEM_GROUP_SET_SINGLE_SELECTION(sSetup.level, FALSE);
+    DialogState(sSetup.board, sSetup.num);
+    @call HMNewDialog::MSG_GEN_INTERACTION_INITIATE();
+}
+
+/* Im Dialog wurde ein anderes Brett oder eine andere Zahl gewaehlt */
+@method HMFieldClass, MSG_HMF_DIALOG
+{
+    DialogState(@call HMBoardList::MSG_GEN_ITEM_GROUP_GET_SELECTION(),
+                @call HMNumList::MSG_GEN_ITEM_GROUP_GET_SELECTION());
+}
+
+/***********************************************************************
+ *              MSG_HMF_START (HMFieldClass)
+ ***********************************************************************
+ * ZWECK:       "Spiel beginnen": Dialog auslesen, Einstellungen sichern
+ *              und ein neues Spiel anfangen.
+ * HINWEIS:     Ein leerer Name wird durch "Spieler n" ersetzt.
+ ***********************************************************************/
+@method HMFieldClass, MSG_HMF_START
+{
+    word i;
+    optr o;
+    char *p;
+
+    for (i = 0; i < MAX_SEATS; i++) {
+        p = sSetup.name[i];
+        o = seatName[i];
+        @call o::MSG_VIS_TEXT_GET_ALL_PTR(p);
+        o = seatKind[i];
+        sSetup.kind[i] = (byte) @call o::MSG_GEN_ITEM_GROUP_GET_SELECTION();
+        if (!*p) {
+            strcpy(p, STR(@StrSpieler1));
+            p[strlen(p) - 1] = (char) ('1' + i);
+        }
+    }
+    sSetup.board = (byte) @call HMBoardList::MSG_GEN_ITEM_GROUP_GET_SELECTION();
+    sSetup.num = (byte) @call HMNumList::MSG_GEN_ITEM_GROUP_GET_SELECTION();
+    sSetup.level = (byte) @call HMLevelList::MSG_GEN_ITEM_GROUP_GET_SELECTION();
+    if (!SetupOk()) sSetup.num = 2;
+    InitFileWriteData(INI_CAT, "Spieler", &sSetup, sizeof(sSetup));
+    NewGame();
+    KEYS_BACK;
+    WakeUp();
+}
+
+@method HMFieldClass, MSG_HMF_HINT
+{
+    GiveHint();
+    KEYS_BACK;
+    WakeUp();
+}
+
+@method HMFieldClass, MSG_HMF_UNDO
+{
+    Undo();
+    KEYS_BACK;
+    WakeUp();
+}
+
+@method HMFieldClass, MSG_HMF_RECORDS
+{
+    ToggleRecords();
+    KEYS_BACK;
+    WakeUp();
+}
+
+@method HMFieldClass, MSG_HMF_FULLSCREEN
+{
+    Fullscreen();
+    KEYS_BACK;
+}
+
+@method HMFieldClass, MSG_HMF_CLEAR_REC
+{
+    memset(sRec, 0, sizeof(sRec));
+    InitFileWriteData(INI_CAT, "Rekorde", sRec, sizeof(sRec));
+    InitFileCommit();
+    if (sPanel == PN_REC) sPanelNew = TRUE;
+    WakeUp();
+}
+
+/* Schalter aus dem Menue Optionen */
+@method HMFieldClass, MSG_HMF_SET_OPTIONS
+{
+    if ((sOpts ^ selectedBooleans) & OPT_FACES) sFull = TRUE;
+    sOpts = (byte) selectedBooleans;
+    WakeUp();
+}
+
+/* Anderer Farbsatz: Tuch und Mischtabelle neu berechnen lassen */
+@method HMFieldClass, MSG_HMF_SET_COLORS
+{
+    sRgb = (byte) selection;
+    ArtFree();
+    sFull = TRUE;
+    WakeUp();
+}

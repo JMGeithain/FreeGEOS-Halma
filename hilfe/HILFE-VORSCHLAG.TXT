@@ -1,0 +1,44 @@
+HALMA HILFE  (Vorschlag, Text fr GeoWrite; Kontext "TOC")
+
+WORUM GEHT ES?
+Bring alle deine Figuren in das Haus gegenber. Wer es zuerst schafft,
+gewinnt; die anderen spielen um die weiteren Pl„tze.
+
+EIN ZUG
+Klick auf eine deiner Figuren. Goldene Ringe zeigen, wohin sie kann. Klick
+auf einen Ring, und sie hpft los.
+Schritt: auf ein freies Feld direkt daneben.
+Sprung: ber eine Figur hinweg auf das freie Feld dahinter. Es ist gleich,
+wem sie geh”rt. Von dort darf es gleich weitergehen, so oft es passt.
+Niemand wird geschlagen. Schritt und Sprung lassen sich nicht mischen.
+
+IM ZIEL
+Eine Figur im Zielhaus darf darin weiterrcken, es aber nicht mehr verlassen.
+Du bist fertig, wenn dein Zielhaus voll ist. Stehen dort noch fremde Figuren,
+gengt es, wenn mehr als die H„lfte deine sind. So kann niemand das Spiel
+aufhalten, indem er sitzen bleibt. Wer am Ende von Fertigen eingesperrt ist,
+bekommt den n„chsten Platz.
+
+ZWEI BRETTER
+Stern: 121 Felder, sechs Nachbarn je Feld, zehn Figuren je Spieler, fr zwei,
+drei, vier oder sechs.
+Quadrat: 16 mal 16 Felder, acht Nachbarn je Feld (auch schr„g). Zu zweit hat
+jeder 19 Figuren, zu dritt und zu viert 13.
+
+KLEINE TIPPS ZUM GEWINNEN
+Bau dir Leitern: Figuren mit je einem freien Feld dazwischen ergeben lange
+Sprungketten. Lass niemanden allein zurck, denn am Ende fehlt ihm sonst das
+Sprungbrett. Auch die Figuren der anderen sind gute Trittsteine.
+
+TIPP UND ZURšCK
+"Tipp" schl„gt einen Zug vor (heller Ring), "Zug zurck" nimmt deinen letzten
+Zug und die Antworten darauf zurck. Ein Sieg mit einer dieser Hilfen z„hlt
+nicht fr die Rekorde.
+
+NEUES SPIEL
+Spiel, Neues Spiel: Brett, Zahl der Spieler, St„rke des Computers und je
+Platz ein Name, Mensch oder Computer. Wer anf„ngt, entscheidet das Los.
+
+OPTIONEN
+T”ne, Gesichter, schneller ziehen, Farben (16, 256 oder echte Farben ab 64K),
+Rekorde l”schen.

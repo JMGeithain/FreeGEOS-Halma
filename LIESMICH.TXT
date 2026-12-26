@@ -1,0 +1,28 @@
+HALMA 1.0 FšR FREEGEOS
+======================
+
+Das alte Brettspiel um den krzesten Weg ins gegenberliegende Haus, auf
+dem Sternbrett (2, 3, 4 oder 6 Spieler) und auf dem quadratischen Brett
+(2 bis 4 Spieler). Jeden Platz kann auch der Computer besetzen.
+
+INSTALLATION
+  HALMA.GEO in den Ordner WORLD der FreeGEOS-Installation kopieren und im
+  GeoManager "Halma" ”ffnen. HALMAEC.GEO ist die Fehlerprf-Version.
+
+BEDIENUNG
+  Klick auf eine Figur       ausw„hlen; goldene Ringe zeigen die Ziele
+  Klick auf einen Ring       dorthin ziehen
+  Tabulator                  n„chste Figur, die ziehen kann
+  Pfeile, Leertaste/Eingabe  Zeiger bewegen, w„hlen und ziehen
+  Esc                        Auswahl aufheben
+  H                          Tipp; Eingabe fhrt ihn aus
+  Z, Rcktaste               Zug zurcknehmen
+  N, F2                      neues Spiel: Brett, Mitspieler, St„rke
+  R                          Rekorde
+  G                          Gesichter der Figuren ein/aus
+  T                          T”ne ein/aus
+  V                          volle Fenstergr”áe ein/aus
+
+GEOS.INI  [Halma]  Spielstand, Rekorde, Mitspieler, Optionen
+
+2026 (c) by M”llerjaner - Johannes M”ller, Syhra
