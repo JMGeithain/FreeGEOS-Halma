@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Halma 1.1 fuer FreeGEOS
+ *  PROJEKT:   Halma 1.2 fuer FreeGEOS
  *  DATEI:     hmasm.h  -  kleine Assembler-Funktionen fuer Watcom
  *
  *  In diesen Schleifen steckt fast die ganze Rechenzeit beim

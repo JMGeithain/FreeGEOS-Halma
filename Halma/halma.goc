@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Halma 1.1 fuer FreeGEOS
+ *  PROJEKT:   Halma 1.2 fuer FreeGEOS
  *  DATEI:     halma.goc  -  Hauptdatei: Klassen, Oberflaeche, Nachrichten
  *
  *  Das alte Brettspiel um den kuerzesten Weg ins gegenueberliegende Haus,
@@ -79,7 +79,7 @@
 #define MAX_TURNS   300         /* siehe AllOver */
 #define NUM_REC     7           /* Rekorde: je Brett und Spielerzahl */
 #define NO_STONE    0xffff
-#define GAME_VERSION 1          /* Aufbau von Game */
+#define GAME_VERSION 2          /* Aufbau von Game; 1 hatte noch kein first */
 
 /* Mitspieler */
 #define PL_HUMAN    1
@@ -285,7 +285,7 @@
     HINT_MINIMUM_SIZE = { SST_PIXELS | 200, 0, 0 };     /* ganzer Titel */
 }
 @object GenGlyphClass HMAboutLine1 = { GI_visMoniker = "Halma"; }
-@object GenGlyphClass HMAboutLine2 = { GI_visMoniker = "Version 1.1"; }
+@object GenGlyphClass HMAboutLine2 = { GI_visMoniker = "Version 1.2"; }
 @object GenGlyphClass HMAboutLogoGlyph = { GI_visMoniker = list { @HMAboutLogo }; }
 @object GenGlyphClass HMAboutLine4 = { GI_visMoniker = "2026 \251 by M\232llerjaner"; }
 @object GenGlyphClass HMAboutLine5 = { GI_visMoniker = "Johannes M\232ller, Syhra"; }
@@ -676,7 +676,10 @@ typedef struct {
     byte    place[MAX_SEATS];               /* 1. Platz ..., 0 = unterwegs */
     char    name[MAX_SEATS][NAME_LEN + 1];
     byte    at[MAX_SEATS][MAX_STONES];      /* Felder, nur beim Sichern gueltig */
+    byte    first;                          /* wer angefangen hat: Mit ihm beginnt
+                                             * jede Runde. Seit Version 2 */
 } Game;
+#define GAME_SIZE_1  ((word) &((Game *) 0)->first)  /* so gross war Version 1 */
 static Game    sGame;
 
 /* Einstellung fuer das naechste Spiel */

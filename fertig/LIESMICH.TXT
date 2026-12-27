@@ -1,4 +1,4 @@
-HALMA 1.1 FšR FREEGEOS
+HALMA 1.2 FšR FREEGEOS
 ======================
 
 Das alte Brettspiel um den krzesten Weg ins gegenberliegende Haus, auf

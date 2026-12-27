@@ -86,6 +86,8 @@ die Computergegner auf dem PC gegeneinander spielen.
 
 ## Änderungen
 
+- 1.2: Der Rekord zählt nur noch die eigenen Züge. Bisher war es einer zu viel, wenn
+  ein anderer angefangen hatte. Angefangene Partien aus 1.0 und 1.1 gehen weiter.
 - 1.1: Spielstand, Rekorde und Mitspieler stehen nicht mehr in der `GEOS.INI`, sondern in `USERDATA\HALMA.DAT`. Die
   `GEOS.INI` darf höchstens 25 000 Bytes groß werden, sonst startet FreeGEOS nicht.
   Alte Einträge ziehen beim ersten Start von selbst um.

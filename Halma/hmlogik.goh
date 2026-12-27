@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Halma 1.1 fuer FreeGEOS
+ *  PROJEKT:   Halma 1.2 fuer FreeGEOS
  *  DATEI:     hmlogik.goh  -  Spielablauf und Bewegung
  *
  *  Ein Zug laeuft durch diese Abschnitte (sPhase):
@@ -573,10 +573,8 @@ NextPlayer(void)
         return;
     }
     for (tries = 0; tries < numPl; tries++) {
-        if (++sGame.cur >= numPl) {
-            sGame.cur = 0;
-            sGame.turn++;
-        }
+        if (++sGame.cur >= numPl) sGame.cur = 0;
+        if (sGame.cur == sGame.first) sGame.turn++;     /* neue Runde */
         if (!sGame.place[sGame.cur] && CanMove(sGame.cur)) break;
     }
     AskPlayer();
@@ -714,7 +712,7 @@ NewGame(void)
         sGame.kind[i] = sSetup.kind[i];
     }
     InitBoard(sGame.board, sGame.num);
-    sGame.cur = (byte) Rnd(numPl);              /* das Los entscheidet */
+    sGame.cur = sGame.first = (byte) Rnd(numPl);    /* das Los entscheidet */
     sMode = M_GAME;
     sNewRec = FALSE;
     sHistN = 0;
@@ -747,9 +745,16 @@ ResumeGame(void)
 {
     word p, i, n;
 
-    if (!ReadBlock("Partie", &sGame, sizeof(sGame))) return FALSE;
+    /* Version 1 zuerst: ReadBlock loescht einen alten Eintrag in der
+     * GEOS.INI, wenn seine Groesse nicht stimmt. Dort fing jede Runde bei
+     * Spieler 0 an; so zaehlt die Partie auch zu Ende. */
+    if (ReadBlock("Partie", &sGame, GAME_SIZE_1) && sGame.version == 1) {
+        sGame.version = GAME_VERSION;
+        sGame.first = 0;
+    } else if (!ReadBlock("Partie", &sGame, sizeof(sGame))) return FALSE;
     if (sGame.version != GAME_VERSION || !sGame.running || sGame.board > BOARD_QUAD ||
         sGame.num < 2 || sGame.num == 5 || sGame.num > 6 || sGame.cur >= sGame.num ||
+        sGame.first >= sGame.num ||
         (sGame.board == BOARD_QUAD && sGame.num > 4)) return FALSE;
     InitBoard(sGame.board, sGame.num);
     for (n = 0; n < numNodes; n++) who[n] = NOBODY;
@@ -1045,6 +1050,13 @@ CanUndo(void)
     return FALSE;
 }
 
+/* Der wievielte in der Runde ist Spieler p? 0 = er hat angefangen */
+static word
+SinceFirst(word p)
+{
+    return (p + numPl - sGame.first) % numPl;
+}
+
 /* Undo nimmt Zuege zurueck, bis ein Mensch dran ist:
  * Computerzuege dazwischen werden mit zurueckgenommen,
  * Plaetze und Rundenzaehler dabei wieder geoeffnet. */
@@ -1079,7 +1091,8 @@ Undo(void)
         s->anim = A_SLIDE;
         s->t = 0;
         s->dur = 14;
-        if (p >= sGame.cur && sGame.turn > 1) sGame.turn--;     /* Runde davor */
+        /* Kam p in der Runde nicht vor cur, war es noch die Runde davor */
+        if (SinceFirst(p) >= SinceFirst(sGame.cur) && sGame.turn > 1) sGame.turn--;
         sGame.cur = (byte) p;
     } while (sGame.kind[p] != PL_HUMAN);
     sGame.helped = TRUE;
