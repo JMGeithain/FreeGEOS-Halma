@@ -1,6 +1,6 @@
 ##############################################################################
 #
-#  PROJEKT:   Halma 1.2 fuer FreeGEOS
+#  PROJEKT:   Halma 1.2.1 fuer FreeGEOS
 #  DATEI:     halma.gp  -  Geode-Parameter fuer den GLUE-Linker
 #
 ##############################################################################

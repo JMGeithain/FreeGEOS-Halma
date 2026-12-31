@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Halma 1.2 fuer FreeGEOS
+ *  PROJEKT:   Halma 1.2.1 fuer FreeGEOS
  *  DATEI:     halma.goc  -  Hauptdatei: Klassen, Oberflaeche, Nachrichten
  *
  *  Das alte Brettspiel um den kuerzesten Weg ins gegenueberliegende Haus,
@@ -278,17 +278,19 @@
 @object GenInteractionClass HMAboutDialog = {
     GI_visMoniker = "Info \237ber Halma";
     GI_comp = @HMAboutLine1, @HMAboutLine2, @HMAboutLogoGlyph,
-              @HMAboutLine4, @HMAboutLine5, @HMAboutOK;
+              @HMAboutLine4, @HMAboutLine5, @HMAboutLine6, @HMAboutOK;
     GII_visibility = GIV_DIALOG;
     GII_attrs = @default | GIA_MODAL | GIA_NOT_USER_INITIATABLE;
     HINT_CENTER_CHILDREN_HORIZONTALLY;
     HINT_MINIMUM_SIZE = { SST_PIXELS | 200, 0, 0 };     /* ganzer Titel */
 }
 @object GenGlyphClass HMAboutLine1 = { GI_visMoniker = "Halma"; }
-@object GenGlyphClass HMAboutLine2 = { GI_visMoniker = "Version 1.2"; }
+@object GenGlyphClass HMAboutLine2 = { GI_visMoniker = "Version 1.2.1"; }
 @object GenGlyphClass HMAboutLogoGlyph = { GI_visMoniker = list { @HMAboutLogo }; }
 @object GenGlyphClass HMAboutLine4 = { GI_visMoniker = "2026 \251 by M\232llerjaner"; }
 @object GenGlyphClass HMAboutLine5 = { GI_visMoniker = "Johannes M\232ller, Syhra"; }
+/* Hinweis, dass das Programm mit Hilfe von KI entstanden ist */
+@object GenGlyphClass HMAboutLine6 = { GI_visMoniker = "Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)"; }
 /* VMO_CANCEL: auch Esc schliesst das Fenster */
 @object GenTriggerClass HMAboutOK = {
     GI_visMoniker = @VMO_CANCEL, "OK";
@@ -337,6 +339,7 @@
               @HMNewOK, @HMNewCancel;
     GII_visibility = GIV_DIALOG;
     GII_attrs = @default | GIA_MODAL | GIA_NOT_USER_INITIATABLE;
+    ATTR_GEN_HELP_CONTEXT = "Neues Spiel";      /* Seite der Hilfe */
 }
 @object GenItemGroupClass HMBoardList = {
     GI_visMoniker = "Brett:";
@@ -596,6 +599,9 @@
     HINT_MINIMUM_SIZE = { SST_PIXELS | MIN_W, SST_PIXELS | MIN_H, 0 };
     HINT_DEFAULT_FOCUS;
     HINT_DEFAULT_TARGET;
+    /* Hilfe-Kontext auch hier: Die Ansicht hat den Tastaturfokus, und die
+     * Oberflaeche sucht ihn am fokussierten Objekt, wenn F1 kommt */
+    ATTR_GEN_HELP_CONTEXT = "TOC";
 }
 
 @end Interface;
@@ -1036,8 +1042,23 @@ FieldInvalid(void)
     if (!(flags & CF_STATE_KEY) &&
         !((flags >> 8) & (SS_LALT | SS_RALT | SS_LCTRL | SS_RCTRL))) {
         if (@call HMField::MSG_HMF_KEY(character, flags)) return;
+        if ((character >> 8) == CS_CONTROL && (byte) character == VC_F1) {
+            if (flags & CF_FIRST_PRESS) @send HMPrimary::MSG_META_BRING_UP_HELP();
+            return;
+        }
     }
     @callsuper();
+}
+
+/* Hilfe: Hat die Ansicht den Fokus, faengt die Oberflaeche F1 selbst ab und
+ * schickt diese Nachricht an den Inhalt. Weiter ans Hauptfenster; dort
+ * findet sie ueber ATTR_GEN_HELP_CONTEXT und ATTR_GEN_HELP_FILE die Seite,
+ * genau wie beim Fragezeichen-Knopf. HelpSendHelpNotification() benutzen
+ * wir absichtlich nicht: Es kann beim Anlegen seines Blocks die Texte
+ * verschieben, auf die es danach noch zeigt. */
+@method HMContentClass, MSG_META_BRING_UP_HELP
+{
+    @send HMPrimary::MSG_META_BRING_UP_HELP();
 }
 
 /***********************************************************************
@@ -1240,8 +1261,6 @@ Confirm(void)
             else if (sSel != NO_STONE) PickNode(NO_NODE);
             else used = FALSE;
             break;
-        case VC_F1:     HelpSendHelpNotification(HT_NORMAL_HELP, "TOC", HELP_FILE);
-                        break;
         case VC_F2:     @send HMField::MSG_HMF_ASK_NEW(); break;
         default:        used = FALSE;
         }

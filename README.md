@@ -17,6 +17,9 @@ sie zu Hause sind.
 `fertig/halma.geo` in den Ordner `WORLD` kopieren und **Halma** öffnen.
 `halmaec.geo` ist die Fehlerprüf-Version.
 
+`fertig/HALMAH.000` (»Halma Hilfe«) in den Ordner `USERDATA\HELP` kopieren. Die
+Hilfe öffnet sich mit F1 oder dem Fragezeichen in der Titelleiste.
+
 ## Bedienung
 
 | Eingabe | Wirkung |
@@ -86,6 +89,11 @@ die Computergegner auf dem PC gegeneinander spielen.
 
 ## Änderungen
 
+- 1.2.1: Echte Hilfe mit elf Themen und Verweisen, erzeugt von `tools/hilfe.py` aus
+  `hilfe/halma.txt`. F1 öffnet sie über die Oberfläche wie das Fragezeichen. Info-Fenster
+  ergänzt: „Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)“.
+  Im Logo fehlte die Endemarke `GSEndString()`; dadurch konnten beim Öffnen des
+  Info-Fensters schwarze Streifen auf dem Bildschirm bleiben. Behoben.
 - 1.2: Der Rekord zählt nur noch die eigenen Züge. Bisher war es einer zu viel, wenn
   ein anderer angefangen hatte. Angefangene Partien aus 1.0 und 1.1 gehen weiter.
 - 1.1: Spielstand, Rekorde und Mitspieler stehen nicht mehr in der `GEOS.INI`, sondern in `USERDATA\HALMA.DAT`. Die
@@ -93,3 +101,5 @@ die Computergegner auf dem PC gegeneinander spielen.
   Alte Einträge ziehen beim ersten Start von selbst um.
 
 2026 © Johannes Möller, Syhra – Apache-Lizenz 2.0
+
+Programmiert mit Hilfe von KI (Muse, ChatGPT und Claude)

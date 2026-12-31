@@ -1,3 +1,7 @@
+/* Das GSEndString() am Ende der Zeichenkette ist wichtig: Ohne diese
+ * Endemarke liest GEOS ueber das Logo hinaus und zeichnet, was zufaellig
+ * dahinter im Speicher steht. Bis Halma 1.2 fehlte sie; beim Oeffnen des
+ * Info-Fensters konnten dann schwarze Streifen auf dem Bildschirm bleiben. */
 @visMoniker HMAboutLogo = {
     size = standard;
     style = icon;
@@ -280,5 +284,6 @@
 , 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77
 , 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77
 ,
+        GSEndString()
     }
 }

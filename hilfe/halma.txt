@@ -1,0 +1,103 @@
+# TOC | Halma – Hilfe
+Bring alle deine Figuren in das Haus gegenüber. Wer es zuerst schafft, gewinnt; die anderen spielen um die weiteren Plätze.
+> Schnell zum ersten Spiel -> Erste Schritte
+> Ziehen und springen -> Ziehen
+> Im Zielhaus -> Zielhaus
+> Die beiden Bretter -> Bretter
+> Neues Spiel und Mitspieler -> Neues Spiel
+> Tipp und Zug zurück -> Tipp
+> Rekorde -> Rekorde
+> So gewinnst du leichter -> Taktik
+> Tasten -> Tasten
+> Optionen -> Optionen
+> Fragen und Antworten -> Fragen
+
+# Erste Schritte | Schnell zum ersten Spiel
+1. Schließ die Begrüßung mit einem Klick oder der Leertaste. Du spielst Rot, der Computer Blau.
+2. Rechts steht, wer dran ist. Klick auf eine deiner Figuren. Goldene Ringe zeigen, wohin sie ziehen kann.
+3. Klick auf einen Ring, und sie hüpft los.
+4. Weißt du nicht weiter, klick rechts auf **Tipp**.
+Wer anfängt, entscheidet das Los. Ein angefangenes Spiel geht beim nächsten Start weiter.
+Weiter: [Ziehen und springen](Ziehen), [Neues Spiel und Mitspieler](Neues Spiel)
+
+# Ziehen | Ziehen und springen
+In jedem Zug bewegst du eine Figur, entweder mit einem Schritt oder mit Sprüngen. Mischen lässt sich beides nicht.
+* **Schritt:** auf ein freies Feld direkt daneben.
+* **Sprung:** über eine Figur hinweg auf das freie Feld dahinter. Es ist gleich, wem sie gehört.
+Nach einem Sprung darf es sofort weitergehen, so oft es passt. Die Ringe zeigen schon alle Felder, die über mehrere Sprünge erreichbar sind. Niemand wird geschlagen.
+Kleine helle Punkte zeigen den Weg des letzten Zuges.
+**Andere Figur wählen:** Klick sie einfach an. Ein zweiter Klick auf dieselbe Figur lässt sie wieder los.
+Siehe auch: [Im Zielhaus](Zielhaus), [So gewinnst du leichter](Taktik)
+
+# Zielhaus | Im Zielhaus
+Dein Zielhaus liegt deinem Starthaus genau gegenüber. Der Balken unter deinem Namen zeigt, wie viele Figuren schon dort sind.
+* Eine Figur im Zielhaus darf darin weiterrücken, es aber nicht mehr verlassen.
+* Fertig bist du, wenn alle deine Figuren dort sind.
+* Stehen noch fremde Figuren im Haus, genügt es, wenn es voll ist und mehr als die Hälfte deine sind. So kann niemand das Spiel aufhalten, indem er sitzen bleibt.
+Wer am Ende von lauter fertigen Figuren eingesperrt ist, bekommt den nächsten Platz.
+
+# Bretter | Die beiden Bretter
+**Stern:** 121 Felder mit je sechs Nachbarn. Jeder hat zehn Figuren. Es spielen zwei, drei, vier oder sechs.
+**Quadrat:** 16 mal 16 Felder. Gezogen wird in acht Richtungen, auch schräg. Zu zweit hat jeder 19 Figuren, zu dritt und zu viert 13.
+Das Brett wählst du im Fenster **Neues Spiel**.
+Siehe auch: [Neues Spiel und Mitspieler](Neues Spiel)
+
+# Neues Spiel | Neues Spiel und Mitspieler
+Das Fenster öffnest du mit dem Knopf **Neues Spiel**, im Menü **Spiel** oder mit der Taste N.
+1. Wähl das Brett und die Zahl der Spieler.
+2. Stell ein, wie gut der Computer spielt: leicht, mittel oder stark.
+3. Gib jedem Platz einen Namen und wähl **Mensch** oder **Computer**.
+4. Klick auf **Spiel beginnen**.
+Mehrere Menschen spielen abwechselnd am selben Rechner. Sind alle Plätze mit **Computer** besetzt, kannst du einfach zuschauen.
+Siehe auch: [Die beiden Bretter](Bretter)
+
+# Tipp | Tipp und Zug zurück
+**Tipp** wählt eine Figur aus und zeigt mit einem hellen Ring, wohin sie ziehen könnte. Klick auf den Ring oder drück die Eingabetaste, um dem Vorschlag zu folgen. Du darfst auch anders ziehen.
+**Zug zurück** nimmt deinen letzten Zug zurück, dazu die Antworten der Computer. Das geht mehrmals hintereinander.
+Wer eine dieser Hilfen benutzt, kann in diesem Spiel keinen Rekord aufstellen.
+
+# Rekorde | Rekorde
+Ein Rekord ist ein Sieg mit möglichst wenigen eigenen Zügen. Für jedes Brett und jede Zahl von Spielern gibt es einen eigenen.
+**Ansehen:** im Menü **Spiel** oder mit der Taste R.
+**Löschen:** im Menü **Optionen**.
+Es zählen nur Siege von Menschen, die ohne [Tipp und Zug zurück](Tipp) gespielt haben.
+
+# Taktik | So gewinnst du leichter
+* **Bau dir Leitern:** Figuren mit je einem freien Feld dazwischen ergeben lange Sprungketten.
+* **Lass niemanden allein zurück:** Am Ende fehlt ihm sonst das Sprungbrett.
+* **Nutz die anderen:** Auch fremde Figuren sind gute Trittsteine.
+* **Räum das Haus von hinten:** Die Figuren in der Spitze haben den weitesten Weg.
+* **Füll das Ziel von hinten:** Rück im Zielhaus ganz nach hinten, damit vorn Platz bleibt.
+
+# Tasten | Tasten
+* **Tabulator:** nächste eigene Figur, die ziehen kann
+* **Pfeiltasten:** Zeiger bewegen
+* **Leertaste, Eingabetaste:** wählen, ziehen, dem Tipp folgen
+* **Esc:** Auswahl aufheben
+* **H:** Tipp
+* **Z, Rücktaste:** Zug zurück
+* **N, F2:** neues Spiel
+* **R:** Rekorde
+* **G:** Gesichter der Figuren ein oder aus
+* **T:** Töne ein oder aus
+* **V:** volle Fenstergröße ein oder aus
+* **F1:** diese Hilfe
+
+# Optionen | Optionen
+* **Töne:** Jeder Sprung einer Kette klingt etwas höher als der vorige.
+* **Figuren haben Gesichter:** Sie blinzeln und schauen umher. Ohne Gesichter wirkt das Brett klassisch.
+* **Schneller ziehen:** kürzere Bewegungen und weniger Bedenkzeit für die Computer.
+* **16 Farben, 256 Farben, Echte Farben:** Halma wählt beim ersten Start, was zum Bildschirm passt. Echte Farben sind für Treiber ab 64K Farben gedacht.
+* **Rekorde löschen:** fragt vorher noch einmal nach.
+
+# Fragen | Fragen und Antworten
+**Warum wackelt meine Figur nur?**
+Sie kann gerade nicht ziehen. Alle Felder daneben sind besetzt, und kein Sprung ist möglich.
+**Warum ist Tipp grau?**
+Ein Tipp geht nur, wenn ein Mensch dran ist und keine Figur mehr hüpft.
+**Warum zeigt sich kein Ring außerhalb des Hauses?**
+Die Figur ist schon im Zielhaus. Sie darf es nicht mehr verlassen.
+**Die Farben sehen falsch aus. Was tun?**
+Wähl im Menü **Optionen** einen anderen Farbsatz.
+**Wo stehen meine Daten?**
+Spielstand, Rekorde und Mitspieler stehen in USERDATA in der Datei HALMA.DAT, die Optionen in der GEOS.INI unter [Halma].

@@ -1,6 +1,6 @@
 /***********************************************************************
  *
- *  PROJEKT:   Halma 1.2 fuer FreeGEOS
+ *  PROJEKT:   Halma 1.2.1 fuer FreeGEOS
  *  DATEI:     hmmal.goh  -  Bilder im Speicher zusammensetzen
  *
  *  Ein Stueck Brett entsteht in einem eigenen Speicherblock, ein Byte je
